@@ -30,7 +30,7 @@ const STORE_FILE: &str = "zelamar.db";
 /// A failure, with a stable code the app turns into words.
 #[derive(Debug, Clone)]
 pub struct SessionError {
-    /// Stable code: the service's own (`username_taken`, `invalid_invite`,
+    /// Stable code: the service's own (`username_taken`, `reserved`,
     /// `unknown_account`, ...) or the core's (`unauthenticated`,
     /// `malformed`, `storage`, ...).
     pub code: String,
@@ -1102,14 +1102,14 @@ impl Session {
         self.device.username().map(str::to_owned)
     }
 
-    /// Claims `username` with a beta `invite`. Includes a proof of work of
-    /// about a second; run it off the UI thread.
-    pub fn claim(&self, username: String, invite: String) -> Result<HttpCall, SessionError> {
-        self.claim_with(&username, &invite, CLAIM_WORK_BITS)
+    /// Claims `username`. Includes a proof of work of about a second; run
+    /// it off the UI thread.
+    pub fn claim(&self, username: String) -> Result<HttpCall, SessionError> {
+        self.claim_with(&username, CLAIM_WORK_BITS)
     }
 
-    fn claim_with(&self, username: &str, invite: &str, bits: u8) -> Result<HttpCall, SessionError> {
-        Ok(self.device.claim(username, invite, now_ms(), bits)?.into())
+    fn claim_with(&self, username: &str, bits: u8) -> Result<HttpCall, SessionError> {
+        Ok(self.device.claim(username, now_ms(), bits)?.into())
     }
 
     /// Reads the answer to [`Session::claim`]; returns the username held.
@@ -2297,7 +2297,7 @@ mod tests {
         let mut session =
             Session::create(directory.clone(), new_master_key().expect("key")).expect("create");
         assert!(session_exists(directory));
-        let claim = session.claim_with(name, "invite", 4).expect("claim");
+        let claim = session.claim_with(name, 4).expect("claim");
         let (status, body) = stub.call(&claim);
         assert_eq!(session.claimed(status, body).expect("claimed"), name);
         let registration = session.register().expect("register");

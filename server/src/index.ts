@@ -3,9 +3,9 @@
  *
  * The Worker routes and runs stateless checks; state lives in Durable
  * Objects: `Account` per @username, `Mailbox` per device mailbox, `Group`
- * per chat (the commit sequencer), `Link` per device-linking slot, and
- * `Invites` for the closed beta. The service never sees plaintext or who
- * sent a message.
+ * per chat (the commit sequencer), `Link` per device-linking slot, `Blob`
+ * per file and `Push` for wake-ups. The service never sees plaintext or
+ * who sent a message.
  */
 import packageJson from '../package.json';
 import { MAX_DIRECTORY_BATCH } from './account';
@@ -22,13 +22,12 @@ import {
 import { failure, json, parseObject, readBody, respond, type Reply } from './http';
 import { MAX_CHUNK, MAX_CHUNKS } from './blob';
 import { iceServers, turnKey } from './ice';
-import { inviteKey, inviteSerial } from './invite';
 import { type LinkPart, linkMessage, MAX_LINK_ANSWER } from './link';
 import type { Wake } from './mailbox';
 import type { SignedRequest } from './signed';
 import { normalizeUsername } from './username';
 
-export { Account, Invites } from './account';
+export { Account } from './account';
 export { Blob } from './blob';
 export { Group } from './group';
 export { Link } from './link';
@@ -316,11 +315,6 @@ async function claim(request: Request, env: Env): Promise<Reply> {
   }
   if (state === 'taken') {
     return failure(409, 'username_taken');
-  }
-  const key = inviteKey(env.INVITE_KEY);
-  const serial = key === null ? null : await inviteSerial(key, checked.invite);
-  if (serial === null || !(await env.INVITES.getByName('beta').redeem(serial))) {
-    return failure(403, 'invalid_invite');
   }
   const outcome = await holder.claim(username, buffer(account));
   return outcome === 'taken'

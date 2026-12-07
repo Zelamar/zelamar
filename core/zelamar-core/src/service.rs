@@ -150,13 +150,7 @@ pub fn normalize_username(input: &str) -> Result<String> {
 /// # Errors
 ///
 /// [`CoreError::Malformed`] for a bad username, or a crypto error.
-pub fn claim(
-    account: &AccountKey,
-    username: &str,
-    invite: &str,
-    now_ms: u64,
-    work_bits: u8,
-) -> Result<Request> {
+pub fn claim(account: &AccountKey, username: &str, now_ms: u64, work_bits: u8) -> Result<Request> {
     let username = normalize_username(username)?;
     let name = name_field(&username);
     let work = solve_work(&account.id(), &name, work_bits);
@@ -167,7 +161,6 @@ pub fn claim(
         &json!({
             "username": username,
             "account": b64(account.id().as_bytes()),
-            "invite": invite,
             "work": b64(&work),
             "timestamp": now_ms,
             "signature": b64(&signature),
@@ -180,7 +173,7 @@ pub fn claim(
 /// # Errors
 ///
 /// [`CoreError::Service`] with the service's code (`username_taken`,
-/// `invalid_invite`, ...), or [`CoreError::Malformed`].
+/// `reserved`, ...), or [`CoreError::Malformed`].
 pub fn claimed(status: u16, body: &[u8]) -> Result<String> {
     #[derive(Deserialize)]
     struct Claimed {
@@ -678,17 +671,11 @@ impl Device {
     ///
     /// [`CoreError::Unauthenticated`] on a device without the account key,
     /// or as [`claim`].
-    pub fn claim(
-        &self,
-        username: &str,
-        invite: &str,
-        now_ms: u64,
-        work_bits: u8,
-    ) -> Result<Request> {
+    pub fn claim(&self, username: &str, now_ms: u64, work_bits: u8) -> Result<Request> {
         let account = self.account_key().ok_or(CoreError::Unauthenticated(
             "only the device holding the account key can claim a username",
         ))?;
-        claim(account, username, invite, now_ms, work_bits)
+        claim(account, username, now_ms, work_bits)
     }
 
     /// Reads the answer to [`Device::claim`] and remembers the username.
@@ -1240,7 +1227,6 @@ mod tests {
     struct ClaimVector {
         account_secret: String,
         username: String,
-        invite: String,
         timestamp: u64,
         work_bits: u8,
         body: serde_json::Value,
@@ -1374,8 +1360,7 @@ mod tests {
     /// Builds the vectors from fresh keys (only when asked to write them).
     fn generate() -> Vectors {
         let account = AccountKey::generate().expect("account");
-        let invite = "abcde-fghij-klmno-pqrst";
-        let claim_request = claim(&account, "Alice_92", invite, TIMESTAMP, 8).expect("claim");
+        let claim_request = claim(&account, "Alice_92", TIMESTAMP, 8).expect("claim");
 
         let dir = tempfile::tempdir().expect("dir");
         let mut device = Device::create(
@@ -1404,7 +1389,6 @@ mod tests {
             claim: ClaimVector {
                 account_secret: b64(&account.to_secret_bytes().expect("secret")),
                 username: "Alice_92".to_owned(),
-                invite: invite.to_owned(),
                 timestamp: TIMESTAMP,
                 work_bits: 8,
                 body: body_json(&claim_request),
@@ -1481,7 +1465,6 @@ mod tests {
         let rebuilt = claim(
             &account,
             &claim_vector.username,
-            &claim_vector.invite,
             claim_vector.timestamp,
             claim_vector.work_bits,
         )

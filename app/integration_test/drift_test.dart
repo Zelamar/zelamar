@@ -17,24 +17,18 @@ import 'package:zelamar/src/rust/frb_generated.dart';
 /// network, and a message goes straight from one to the other. When the
 /// service is back, its copy shows nothing twice.
 ///
-/// Needs a service and two fresh invite codes:
+/// Needs a service:
 ///
 ///     cd server && npx wrangler dev --port 8787
 ///     flutter test integration_test/drift_test.dart -d windows \
-///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787 \
-///       --dart-define=ZELAMAR_TEST_INVITES=<code>,<code>
+///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787
 ///
-/// Skipped when no invites are given.
+/// Skipped when no service is given.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(RustLib.init);
 
-  const service = String.fromEnvironment(
-    'ZELAMAR_SERVICE',
-    defaultValue: 'http://127.0.0.1:8787',
-  );
-  const invites = String.fromEnvironment('ZELAMAR_TEST_INVITES');
-  final codes = invites.split(',');
+  const service = String.fromEnvironment('ZELAMAR_SERVICE');
   final run = Random().nextInt(1 << 30).toRadixString(36);
 
   Future<(LiveMessenger, _Cable)> person(String name) async {
@@ -83,8 +77,8 @@ void main() {
       final (alice, alicesCable) = await person('alice');
       final (bob, bobsCable) = await person('bob');
       final bobName = 'qd_${run}_b';
-      await alice.createAccount(username: 'qd_${run}_a', invite: codes[0]);
-      await bob.createAccount(username: bobName, invite: codes[1]);
+      await alice.createAccount(username: 'qd_${run}_a');
+      await bob.createAccount(username: bobName);
       await until(
         () => alice.link == Link.online && bob.link == Link.online,
         'both are online',
@@ -134,7 +128,7 @@ void main() {
         reason: 'shown once',
       );
     },
-    skip: invites.isEmpty ? 'needs a service and two invites' : null,
+    skip: service.isEmpty ? 'needs a service' : null,
     timeout: const Timeout(Duration(minutes: 3)),
   );
 }

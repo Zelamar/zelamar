@@ -183,7 +183,6 @@ abstract class RustLibApi extends BaseApi {
   Future<HttpCall> crateApiSessionSessionClaim({
     required Session that,
     required String username,
-    required String invite,
   });
 
   Future<String> crateApiSessionSessionClaimed({
@@ -1318,7 +1317,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<HttpCall> crateApiSessionSessionClaim({
     required Session that,
     required String username,
-    required String invite,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1329,7 +1327,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_String(username, serializer);
-          sse_encode_String(invite, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1342,7 +1339,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_session_error,
         ),
         constMeta: kCrateApiSessionSessionClaimConstMeta,
-        argValues: [that, username, invite],
+        argValues: [that, username],
         apiImpl: this,
       ),
     );
@@ -1351,7 +1348,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiSessionSessionClaimConstMeta =>
       const TaskConstMeta(
         debugName: "Session_claim",
-        argNames: ["that", "username", "invite"],
+        argNames: ["that", "username"],
       );
 
   @override
@@ -7416,14 +7413,10 @@ class SessionImpl extends RustOpaque implements Session {
   Future<List<ChatPreview>> chats() =>
       RustLib.instance.api.crateApiSessionSessionChats(that: this);
 
-  /// Claims `username` with a beta `invite`. Includes a proof of work of
-  /// about a second; run it off the UI thread.
-  Future<HttpCall> claim({required String username, required String invite}) =>
-      RustLib.instance.api.crateApiSessionSessionClaim(
-        that: this,
-        username: username,
-        invite: invite,
-      );
+  /// Claims `username`. Includes a proof of work of about a second; run
+  /// it off the UI thread.
+  Future<HttpCall> claim({required String username}) => RustLib.instance.api
+      .crateApiSessionSessionClaim(that: this, username: username);
 
   /// Reads the answer to [`Session::claim`]; returns the username held.
   Future<String> claimed({required int status, required List<int> body}) =>

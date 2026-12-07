@@ -7,23 +7,26 @@ import 'package:zelamar/src/messenger/heartbeat.dart';
 void main() {
   const every = Duration(milliseconds: 250);
 
-  /// A mailbox on this machine that answers `ping` when it should
-  /// [answer]: the app's end of the connection, and the mailbox.
-  Future<(WebSocket, Future<_Mailbox>)> connect({required bool answer}) async {
+  /// A mailbox on this machine, reached through a [_Line] that can go
+  /// dead: the app's end of the connection, the line, and the mailbox.
+  Future<(WebSocket, _Line, Future<WebSocket>)> connect() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
-    final accepted = Completer<_Mailbox>();
+    final accepted = Completer<WebSocket>();
     server.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);
-      accepted.complete(_Mailbox(socket, answer: answer));
+      socket.listen((_) {}, onError: (_) {});
+      accepted.complete(socket);
     });
-    final client = await WebSocket.connect('ws://127.0.0.1:${server.port}');
-    return (client, accepted.future);
+    final line = await _Line.to(server.port);
+    addTearDown(line.cut);
+    final client = await WebSocket.connect('ws://127.0.0.1:${line.port}');
+    return (client, line, accepted.future);
   }
 
   test('a mailbox that answers keeps the connection, envelopes go through, '
       'and its close ends the reading', () async {
-    final (client, accepted) = await connect(answer: true);
+    final (client, _, accepted) = await connect();
     final received = <List<int>>[];
     var ended = false;
     final reading = readWhileAlive(
@@ -33,7 +36,7 @@ void main() {
     ).whenComplete(() => ended = true);
 
     final mailbox = await accepted;
-    mailbox.socket.add([1, 2, 3]);
+    mailbox.add([1, 2, 3]);
     await Future<void>.delayed(every * 6);
     expect(ended, isFalse, reason: 'quiet but answering is alive');
     expect(received, [
@@ -44,40 +47,55 @@ void main() {
     await reading.timeout(const Duration(seconds: 5));
   });
 
-  test('a connection that went silent is dropped, though nothing said '
-      'it ended', () async {
-    final (client, accepted) = await connect(answer: false);
+  test('a line that went dead is dropped, though nothing said it '
+      'ended', () async {
+    final (client, line, accepted) = await connect();
+    await accepted;
     final started = DateTime.now();
+    line.dead = true;
     await readWhileAlive(
       client,
       every: every,
       onData: (_) {},
     ).timeout(const Duration(seconds: 5));
-    expect(DateTime.now().difference(started), greaterThan(every * 2));
-
-    // And the mailbox sees it go, so it wakes the phone instead.
-    await (await accepted).gone.timeout(const Duration(seconds: 5));
+    expect(DateTime.now().difference(started), greaterThan(every));
   });
 }
 
-class _Mailbox {
-  new(this.socket, {required bool answer}) {
-    socket.listen((data) {
-      if (answer && data == 'ping' && !_closing) {
-        socket.add('pong');
-      }
-    }, onDone: _gone.complete);
+/// A TCP line between the app and the mailbox that, once [dead], carries
+/// nothing either way and closes nothing: a computer asleep, a phone gone
+/// to another network.
+class _Line {
+  new _(this._server, int target) {
+    _server.listen((near) async {
+      final far = await Socket.connect(InternetAddress.loopbackIPv4, target);
+      _sockets.addAll([near, far]);
+      near.listen(
+        (data) => dead ? null : far.add(data),
+        onDone: () => dead ? null : far.destroy(),
+        onError: (_) {},
+      );
+      far.listen(
+        (data) => dead ? null : near.add(data),
+        onDone: () => dead ? null : near.destroy(),
+        onError: (_) {},
+      );
+    });
   }
 
-  final WebSocket socket;
-  final _gone = Completer<void>();
-  bool _closing = false;
+  static Future<_Line> to(int target) async =>
+      _Line._(await ServerSocket.bind(InternetAddress.loopbackIPv4, 0), target);
 
-  /// Completes when the app's end went away.
-  Future<void> get gone => _gone.future;
+  final ServerSocket _server;
+  final _sockets = <Socket>[];
+  bool dead = false;
 
-  Future<void> close() {
-    _closing = true;
-    return socket.close();
+  int get port => _server.port;
+
+  Future<void> cut() async {
+    for (final socket in _sockets) {
+      socket.destroy();
+    }
+    await _server.close();
   }
 }

@@ -440,22 +440,3 @@ async function withHashes(keyPackages: Uint8Array[]): Promise<[Uint8Array, Uint8
     ]),
   );
 }
-
-export class Invites extends DurableObject<Env> {
-  /** Marks `serial` as used; `false` if it already was. */
-  redeem(serial: number): boolean {
-    const sql = this.ctx.storage.sql;
-    sql.exec(
-      'CREATE TABLE IF NOT EXISTS redeemed (serial INTEGER PRIMARY KEY, at INTEGER NOT NULL)',
-    );
-    return (
-      sql
-        .exec(
-          'INSERT INTO redeemed (serial, at) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING serial',
-          serial,
-          Date.now(),
-        )
-        .toArray().length === 1
-    );
-  }
-}

@@ -63,7 +63,7 @@ The constraints:
   (BSD-3-Clause). Both sides are tested against the RFC test vectors.
 
 **Registration.**
-- A closed-beta invite code.
+- A closed-beta invite code (dropped when sign-up opened, ADR-0022).
 - A light proof of work, a few seconds on a phone, so no CAPTCHA.
 - A reserved-name list.
 

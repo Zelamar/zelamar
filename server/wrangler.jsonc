@@ -12,7 +12,6 @@
     "bindings": [
       { "name": "ACCOUNT", "class_name": "Account" },
       { "name": "MAILBOX", "class_name": "Mailbox" },
-      { "name": "INVITES", "class_name": "Invites" },
       { "name": "GROUP", "class_name": "Group" },
       { "name": "LINK", "class_name": "Link" },
       { "name": "BLOB", "class_name": "Blob" },
@@ -25,9 +24,10 @@
     { "tag": "v3", "new_sqlite_classes": ["Link"] },
     { "tag": "v4", "new_sqlite_classes": ["Blob"] },
     { "tag": "v5", "new_sqlite_classes": ["Push"] },
+    // Sign-up is open to everyone (ADR-0022): the closed-beta invites go.
+    { "tag": "v6", "deleted_classes": ["Invites"] },
   ],
   // Proof-of-work difficulty for claiming a username (protocol/directory.md).
-  // INVITE_KEY (hex, 32+ bytes) is a secret: `wrangler secret put INVITE_KEY`.
   // FCM_SERVICE_ACCOUNT (a Firebase service account key, JSON) is a secret
   // too; without it push wake-ups are only counted (ADR-0017).
   // TURN_KEY_ID and TURN_KEY_API_TOKEN (a Cloudflare TURN key) are secrets

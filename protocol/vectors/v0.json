@@ -57,12 +57,10 @@
   "claim": {
     "account_secret": "o2dwcml2YXRlmCAYmxhsGCoYRhiXGP4YNRjGGE8YRRgrGIQYohgxGF8YPhhyERgbGJ0Y5xh3GMAAGLAYeBiwChjuGCQYIg1mcHVibGljmCAYwBiTGOUY1RgpGGIY3RhZGOYY_hjQGHAYQxi1Dhg-DRhUARgjGHYYmBgnGFkCGBwYIBhXGPwYhBgkBnBzaWduYXR1cmVfc2NoZW1lZ0VEMjU1MTk",
     "username": "Alice_92",
-    "invite": "abcde-fghij-klmno-pqrst",
     "timestamp": 1760000000000,
     "work_bits": 8,
     "body": {
       "account": "wJPl1Sli3Vnm_tBwQ7UOPg1UASN2mCdZAhwgV_yEJAY",
-      "invite": "abcde-fghij-klmno-pqrst",
       "signature": "rGYihovoyqC_00ROXZpuvpkmZtL_omxQfYAJpnPS_Z9DtXfMyFN21ndFveDSBf-EcwFPyihXx96TOXPvVnSKCQ",
       "timestamp": 1760000000000,
       "username": "alice_92",

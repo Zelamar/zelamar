@@ -7,10 +7,7 @@
   1. Starts the delivery service (`wrangler dev`) on http://127.0.0.1:8787
      unless one is already running.
   2. Builds the Windows app in release mode (skip with -NoBuild).
-  3. Prints two fresh single-use invite codes.
-  4. Opens two app windows with separate profiles and stores.
-
-  Needs server/.dev.vars with INVITE_KEY (hex), as for `wrangler dev`.
+  3. Opens two app windows with separate profiles and stores.
 #>
 param(
   [switch]$NoBuild,
@@ -44,15 +41,6 @@ if (-not $NoBuild) {
   Push-Location $app
   try { flutter build windows --release } finally { Pop-Location }
 }
-
-$key = (Get-Content (Join-Path $server '.dev.vars') | Where-Object { $_ -match '^INVITE_KEY=' }) `
-  -replace '^INVITE_KEY="?([0-9a-f]+)"?$', '$1'
-$env:INVITE_KEY = $key
-$first = Get-Random -Minimum 100000 -Maximum 2000000000
-Write-Host ''
-Write-Host 'Invite codes (one per account, single use):'
-node (Join-Path $server 'scripts\invites.mjs') $first $Profiles.Count
-Write-Host ''
 
 $exe = Join-Path $app 'build\windows\x64\runner\Release\zelamar.exe'
 foreach ($profile in $Profiles) {

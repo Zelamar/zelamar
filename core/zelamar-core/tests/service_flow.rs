@@ -392,9 +392,7 @@ impl Person {
         )
         .expect("device");
 
-        let claim = device
-            .claim(name, "beta-invite", NOW, WORK_BITS)
-            .expect("claim");
+        let claim = device.claim(name, NOW, WORK_BITS).expect("claim");
         let (status, body) = service.handle(&claim);
         let normalized = name.to_ascii_lowercase();
         assert_eq!(device.claimed(status, &body).expect("claimed"), normalized);

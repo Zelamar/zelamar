@@ -92,11 +92,8 @@ abstract class Messenger extends ChangeNotifier {
   /// Lowercased [username] if it is well-formed, else `null`.
   String? normalizeUsername(String username);
 
-  /// Claims [username] with a beta [invite] and registers this device.
-  Future<void> createAccount({
-    required String username,
-    required String invite,
-  });
+  /// Claims [username] and registers this device.
+  Future<void> createAccount({required String username});
 
   /// Whether this device can link new devices: only the one that created
   /// the account holds its key.

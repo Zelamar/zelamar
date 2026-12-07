@@ -9,7 +9,6 @@ import 'package:zelamar/src/rust/api/session.dart';
 String describeFailure(String code) => switch (code) {
   'username_taken' => 'That name is taken. Try another one.',
   'reserved' => 'That name is reserved. Try another one.',
-  'invalid_invite' => 'This invite code isn’t valid, or it was already used.',
   'invalid_username' ||
   'malformed' => 'Use 3–32 letters, numbers or _, starting with a letter.',
   'unknown_account' => 'No one on Zelamar goes by that name.',

@@ -103,10 +103,10 @@ class LiveMessenger extends Messenger {
   /// (ADR-0020).
   final Duration nearbyAfter;
 
-  /// How often the mailbox connection is asked whether it still works. A
-  /// connection that died quietly (the computer slept, the phone changed
-  /// networks) shows no error; silent for two beats, it is dropped and
-  /// made again.
+  /// How often the mailbox connection is pinged to see that it still works.
+  /// A connection that died quietly (the computer slept, the phone changed
+  /// networks) shows no error; a ping unanswered by the next beat drops it,
+  /// and a new one is made.
   final Duration heartbeat;
 
   final LanNode Function(LanHost host) _makeLan;
@@ -253,10 +253,7 @@ class LiveMessenger extends Messenger {
       core.normalizeUsername(username: username);
 
   @override
-  Future<void> createAccount({
-    required String username,
-    required String invite,
-  }) => _guard(() async {
+  Future<void> createAccount({required String username}) => _guard(() async {
     var session = _session;
     if (session == null) {
       final key = newMasterKey();
@@ -267,7 +264,7 @@ class LiveMessenger extends Messenger {
       _session = session;
     }
     if (session.username() == null) {
-      final claim = await session.claim(username: username, invite: invite);
+      final claim = await session.claim(username: username);
       final (status, body) = await transport.send(claim);
       _username = await session.claimed(status: status, body: body);
     }

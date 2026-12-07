@@ -11,7 +11,6 @@ import { isReserved, normalizeUsername } from './username';
 export interface CheckedClaim {
   username: string;
   account: Uint8Array;
-  invite: unknown;
 }
 
 /** Checks a claim's fields at time `now` against a difficulty of `workBits`. */
@@ -47,5 +46,5 @@ export async function checkClaim(
   if (!(await verifyEd25519(account, payload, signature))) {
     return failure(401, 'bad_signature');
   }
-  return { username, account, invite: fields.invite };
+  return { username, account };
 }

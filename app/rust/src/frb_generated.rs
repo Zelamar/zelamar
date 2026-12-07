@@ -1184,7 +1184,6 @@ fn wire__crate__api__session__Session_claim_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Session>,
             >>::sse_decode(&mut deserializer);
             let api_username = <String>::sse_decode(&mut deserializer);
-            let api_invite = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::session::SessionError>((move || {
@@ -1202,11 +1201,8 @@ fn wire__crate__api__session__Session_claim_impl(
                         }
                     }
                     let api_that_guard = api_that_guard.unwrap();
-                    let output_ok = crate::api::session::Session::claim(
-                        &*api_that_guard,
-                        api_username,
-                        api_invite,
-                    )?;
+                    let output_ok =
+                        crate::api::session::Session::claim(&*api_that_guard, api_username)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }

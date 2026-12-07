@@ -159,7 +159,7 @@ jobs:
           (cd artifacts/zelamar-windows-x64 && zip -qr "../../dist/zelamar-$build-windows-x64.zip" .)
           (cd dist && sha256sum * > SHA256SUMS.txt)
           {
-            echo "Closed beta. Signing up needs an invite code."
+            echo "Beta. Anyone can sign up: choose a name and start."
             echo
             echo "- **Android:** install the APK; it updates earlier betas in place."
             echo "- **Windows:** unzip anywhere and run \`zelamar.exe\`."

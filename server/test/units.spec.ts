@@ -4,7 +4,6 @@ import { concat, fromBase64Url, toBase64Url, utf8 } from '../src/bytes';
 import { decodeCertificate, verifyCertificate } from '../src/certificate';
 import { leadingZeroBits } from '../src/crypto';
 import { decodeDelivery, encodeDelivery, MAX_PAYLOAD } from '../src/frames';
-import { fromBase32, inviteKey, inviteSerial, makeInvite, toBase32 } from '../src/invite';
 import { isReserved, normalizeUsername } from '../src/username';
 import { device, keys, random } from './helpers';
 
@@ -18,41 +17,6 @@ describe('base64url', () => {
     expect(fromBase64Url('AB')).toBeNull(); // non-zero spare bits
     expect(fromBase64Url('A')).toBeNull(); // impossible length
     expect(fromBase64Url('a+b/')).toBeNull(); // standard alphabet
-  });
-});
-
-describe('invite codes', () => {
-  const key = inviteKey('00'.repeat(32));
-
-  it('round-trip base32 and refuse non-canonical text', () => {
-    const bytes = random(12);
-    expect(fromBase32(toBase32(bytes))).toEqual(bytes);
-    expect(fromBase32('aaaab')).toBeNull(); // non-zero padding bits
-    expect(fromBase32('abc1')).toBeNull(); // outside the alphabet
-  });
-
-  it('verify their own serial, in any case and spacing, and nothing else', async () => {
-    if (key === null) {
-      throw new Error('test key');
-    }
-    const code = await makeInvite(key, 41);
-    expect(code).toMatch(/^[a-z2-7]{5}-[a-z2-7]{5}-[a-z2-7]{5}-[a-z2-7]{5}$/u);
-    expect(await inviteSerial(key, code)).toBe(41);
-    expect(await inviteSerial(key, ` ${code.toUpperCase().replaceAll('-', ' ')} `)).toBe(41);
-
-    const tampered = (code.startsWith('a') ? 'b' : 'a') + code.slice(1);
-    expect(await inviteSerial(key, tampered)).toBeNull();
-    const other = inviteKey('01'.repeat(32));
-    expect(other === null ? null : await inviteSerial(other, code)).toBeNull();
-  });
-
-  it('match the vector shared with scripts/invites.mjs', async () => {
-    expect(key === null ? null : await makeInvite(key, 1)).toBe('aaaaa-anpo2-yv3df-cwzmq');
-  });
-
-  it('demand a key of at least 32 bytes in hex', () => {
-    expect(inviteKey('00'.repeat(31))).toBeNull();
-    expect(inviteKey('zz'.repeat(32))).toBeNull();
   });
 });
 

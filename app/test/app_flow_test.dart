@@ -57,7 +57,6 @@ void main() {
         find.byKey(const Key('account.username')),
         'Ada_92',
       );
-      await tester.enterText(find.byKey(const Key('account.invite')), 'abc');
       await tester.pump();
       await tester.tap(next);
       await tester.pumpAndSettle();
@@ -173,7 +172,6 @@ void main() {
       await tester.tap(find.byKey(const Key('welcome.create')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('account.username')), 'ada');
-      await tester.enterText(find.byKey(const Key('account.invite')), 'abc');
       await tester.pump();
       await tester.tap(find.byKey(const Key('account.continue')));
       await tester.pumpAndSettle();

@@ -17,19 +17,16 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   final _name = TextEditingController();
-  final _invite = TextEditingController();
   bool _busy = false;
   String? _error;
 
   String? get _normalized => widget.messenger.normalizeUsername(_name.text);
 
-  bool get _ready =>
-      _normalized != null && _invite.text.trim().isNotEmpty && !_busy;
+  bool get _ready => _normalized != null && !_busy;
 
   @override
   void dispose() {
     _name.dispose();
-    _invite.dispose();
     super.dispose();
   }
 
@@ -43,10 +40,7 @@ class _AccountScreenState extends State<AccountScreen> {
       _error = null;
     });
     try {
-      await widget.messenger.createAccount(
-        username: username,
-        invite: _invite.text.trim(),
-      );
+      await widget.messenger.createAccount(username: username);
       if (mounted) {
         // The root now shows the chats; leave onboarding behind.
         Navigator.of(context).popUntil((route) => route.isFirst);
@@ -94,7 +88,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     autofocus: true,
                     autocorrect: false,
                     enableSuggestions: false,
-                    textInputAction: TextInputAction.next,
+                    textInputAction: TextInputAction.go,
                     maxLength: 32,
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9_]')),
@@ -109,6 +103,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                     style: text.bodyLarge,
                     onChanged: (_) => setState(() => _error = null),
+                    onSubmitted: (_) => _ready ? _submit() : null,
                   ),
                   // Said only when the name breaks a rule.
                   if (typed && !valid)
@@ -125,18 +120,6 @@ class _AccountScreenState extends State<AccountScreen> {
                         style: text.bodySmall?.copyWith(color: colors.danger),
                       ),
                     ),
-                  const SizedBox(height: ZSpace.md),
-                  TextField(
-                    key: const Key('account.invite'),
-                    controller: _invite,
-                    enabled: !_busy,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: const InputDecoration(hintText: 'Invite code'),
-                    style: text.bodyLarge,
-                    onChanged: (_) => setState(() => _error = null),
-                    onSubmitted: (_) => _ready ? _submit() : null,
-                  ),
                   const SizedBox(height: ZSpace.xl),
                   AnimatedSwitcher(
                     duration: ZMotion.base,

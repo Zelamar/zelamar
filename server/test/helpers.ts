@@ -8,7 +8,6 @@ import { env, exports } from 'cloudflare:workers';
 import { concat, toBase64Url, u64, utf8 } from '../src/bytes';
 import { leadingZeroBits, requestPayload, sha256 } from '../src/crypto';
 import { encodeDelivery } from '../src/frames';
-import { inviteKey, makeInvite } from '../src/invite';
 
 export const BASE = 'https://api.zelamar.test';
 
@@ -39,14 +38,6 @@ export async function keys(): Promise<Keys> {
 
 export async function sign(key: Keys, message: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, message));
-}
-
-export async function invite(): Promise<string> {
-  const key = inviteKey(env.INVITE_KEY);
-  if (key === null) {
-    throw new Error('test INVITE_KEY is not configured');
-  }
-  return makeInvite(key, crypto.getRandomValues(new Uint32Array(1))[0] ?? 0);
 }
 
 function nameField(username: string): Uint8Array {
@@ -82,7 +73,6 @@ export async function claimBody(
   return {
     username,
     account: b64(account.publicKey),
-    invite: await invite(),
     work: b64(proof),
     timestamp,
     signature: b64(signature),

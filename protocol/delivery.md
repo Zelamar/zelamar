@@ -68,11 +68,13 @@ Errors: `400 malformed`, `413 too_large`, `429 rate_limited`.
 - One device may hold several connections. Each new envelope goes to all
   of them.
 - **Heartbeat.** A connection can die without either end hearing of it: a
-  computer sleeps, a phone changes networks. The device sends the text
-  message `ping` every 20 seconds; the service answers `pong` without
-  waking the mailbox. A device that has heard nothing on a connection for
-  40 seconds closes it and connects again. The service, in turn, sees a
-  closed connection and sends push wake-ups again.
+  computer sleeps, a phone changes networks. The device sends a WebSocket
+  ping every 20 seconds. Cloudflare answers it with a pong by itself, which
+  wakes nothing and costs nothing. A ping still unanswered 20 seconds later
+  closes the connection, and the device connects again. The service, in
+  turn, sees a closed connection and sends push wake-ups again.
+- Version 0.2.2 of the app sent the text message `ping` instead. The
+  mailbox still answers it with the text `pong`, without waking up.
 
 ## Push wake-ups
 

@@ -5,9 +5,10 @@ import 'dart:io';
 ///
 /// A connection can die without a word: a computer goes to sleep, a phone
 /// moves to another network. The app would then wait for messages that
-/// never come. So every [every] it asks the mailbox `ping`, which answers
-/// `pong` (`protocol/delivery.md`); a connection that has said nothing for
-/// twice that long is closed, and the caller makes a new one.
+/// never come. So every [every] the socket sends a WebSocket ping, which
+/// the service answers by itself, for free and without waking anything
+/// (`protocol/delivery.md`). A ping left unanswered for another [every]
+/// closes the connection, and the caller makes a new one.
 ///
 /// Each binary frame goes to [onData], in order.
 Future<void> readWhileAlive(
@@ -22,10 +23,9 @@ Future<void> readWhileAlive(
     }
   }
 
-  var heard = DateTime.now();
+  socket.pingInterval = every;
   final subscription = socket.listen(
     (data) {
-      heard = DateTime.now();
       if (data is List<int>) {
         onData(data);
       }
@@ -34,21 +34,9 @@ Future<void> readWhileAlive(
     onDone: end,
     cancelOnError: true,
   );
-  final beat = Timer.periodic(every, (_) {
-    if (DateTime.now().difference(heard) > every * 2) {
-      end();
-      return;
-    }
-    try {
-      socket.add('ping');
-    } on Object {
-      end();
-    }
-  });
   try {
     await ended.future;
   } finally {
-    beat.cancel();
     await subscription.cancel();
     unawaited(socket.close().catchError((_) {}));
   }

@@ -92,7 +92,7 @@ delivery (ADR-0020):
 - **A stranger** who knows a username can start a chat. It arrives as a
   request: until the user accepts, the stranger learns nothing, not even
   that a message arrived (`content.md`). Lookups and claims are
-  rate-limited; usernames cost an invite and a proof of work.
+  rate-limited; usernames cost a proof of work (ADR-0022).
 - **Someone claiming another's name** gets nowhere. A name a chat claims
   is checked with the directory as soon as it arrives. If the directory
   says the name belongs to another account, or to no one, the claim is

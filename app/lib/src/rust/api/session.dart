@@ -175,9 +175,9 @@ abstract class Session implements RustOpaqueInterface {
   /// Every chat, most recently active first.
   Future<List<ChatPreview>> chats();
 
-  /// Claims `username` with a beta `invite`. Includes a proof of work of
-  /// about a second; run it off the UI thread.
-  Future<HttpCall> claim({required String username, required String invite});
+  /// Claims `username`. Includes a proof of work of about a second; run
+  /// it off the UI thread.
+  Future<HttpCall> claim({required String username});
 
   /// Reads the answer to [`Session::claim`]; returns the username held.
   Future<String> claimed({required int status, required List<int> body});
@@ -1417,7 +1417,7 @@ class Reaction {
 
 /// A failure, with a stable code the app turns into words.
 class SessionError implements FrbException {
-  /// Stable code: the service's own (`username_taken`, `invalid_invite`,
+  /// Stable code: the service's own (`username_taken`, `reserved`,
   /// `unknown_account`, ...) or the core's (`unauthenticated`,
   /// `malformed`, `storage`, ...).
   final String code;

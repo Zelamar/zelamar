@@ -18,24 +18,18 @@ import 'package:zelamar/src/rust/frb_generated.dart';
 /// over HTTP and WebSocket; one of them links a second device, and another
 /// recovers a lost account with its recovery key.
 ///
-/// Needs a service and four fresh invite codes:
+/// Needs a service:
 ///
 ///     cd server && npx wrangler dev --port 8787
 ///     flutter test integration_test/live_test.dart -d windows \
-///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787 \
-///       --dart-define=ZELAMAR_TEST_INVITES=<code>,<code>,<code>,<code>
+///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787
 ///
-/// Skipped when no invites are given (as in CI, which has no service yet).
+/// Skipped when no service is given.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(RustLib.init);
 
-  const service = String.fromEnvironment(
-    'ZELAMAR_SERVICE',
-    defaultValue: 'http://127.0.0.1:8787',
-  );
-  const invites = String.fromEnvironment('ZELAMAR_TEST_INVITES');
-  final codes = invites.split(',');
+  const service = String.fromEnvironment('ZELAMAR_SERVICE');
   final run = Random().nextInt(1 << 30).toRadixString(36);
 
   /// Messengers a test already took down, as a lost device.
@@ -99,8 +93,8 @@ void main() {
       final bob = await person('bob');
       final aliceName = 'qa_${run}_a';
       final bobName = 'qa_${run}_b';
-      await alice.createAccount(username: aliceName, invite: codes[0]);
-      await bob.createAccount(username: bobName, invite: codes[1]);
+      await alice.createAccount(username: aliceName);
+      await bob.createAccount(username: bobName);
       expect(alice.phase, MessengerPhase.ready);
       await until(
         () => alice.link == Link.online && bob.link == Link.online,
@@ -236,7 +230,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 200));
       }
     },
-    skip: invites.isEmpty ? 'needs a running service and invites' : false,
+    skip: service.isEmpty ? 'needs a running service' : false,
     timeout: const Timeout(Duration(minutes: 3)),
   );
 
@@ -252,8 +246,8 @@ void main() {
       );
       final aliceName = 'qa_${run}_c';
       final bobName = 'qa_${run}_d';
-      await alice.createAccount(username: aliceName, invite: codes[2]);
-      await bob.createAccount(username: bobName, invite: codes[3]);
+      await alice.createAccount(username: aliceName);
+      await bob.createAccount(username: bobName);
       await until(
         () => alice.link == Link.online && bob.link == Link.online,
         'both are online',
@@ -326,7 +320,7 @@ void main() {
       );
       expect(await restored.devices(), hasLength(1));
     },
-    skip: codes.length < 4 ? 'needs a running service and four invites' : false,
+    skip: service.isEmpty ? 'needs a running service' : false,
     timeout: const Timeout(Duration(minutes: 3)),
   );
 }

@@ -24,7 +24,6 @@ that is offline.
 |---|---|
 | `username` | the name |
 | `account` | the account public key (32 bytes) |
-| `invite` | a closed-beta invite code |
 | `work` | 8 bytes: the proof of work |
 | `timestamp` | UTC milliseconds |
 | `signature` | Ed25519 by the account key over the claim payload |
@@ -40,14 +39,15 @@ or two on a phone. Test deployments may set it lower.
 
 Rules:
 - The timestamp is within 5 minutes of the server clock.
-- Invite codes are single-use.
+- Anyone may claim a free name (ADR-0022). Older apps also send an
+  `invite` field from the closed beta; the service ignores it.
 - Claiming the same name again with the same account key is a harmless
   retry: `200`.
 
 Responses:
 - `201` success;
 - `400 invalid_username`, `400 insufficient_work`, `400 stale_request`;
-- `401 bad_signature`, `403 invalid_invite`, `403 reserved`;
+- `401 bad_signature`, `403 reserved`;
 - `409 username_taken`.
 
 ## Signed device requests

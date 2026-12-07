@@ -21,18 +21,16 @@ import 'package:zelamar/src/rust/frb_generated.dart';
 /// (`.github/workflows/push-check.yml`). Files, because a test's printed
 /// output reaches neither the device log nor the console in time.
 ///
-/// Skipped without a service and two invites.
+/// Skipped without a service.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(RustLib.init);
 
   const service = String.fromEnvironment('ZELAMAR_SERVICE');
-  const invites = String.fromEnvironment('ZELAMAR_TEST_INVITES');
 
   test(
     'a message wakes an app that is away, through Firebase',
     () async {
-      final codes = invites.split(',');
       final run = Random().nextInt(1 << 30).toRadixString(36);
       final away = <LiveMessenger>{};
 
@@ -86,8 +84,8 @@ void main() {
       final (bob, _) = await person('bob', const SilentNotifier());
       final aliceName = 'push_${run}_a';
       final bobName = 'push_${run}_b';
-      await alice.createAccount(username: aliceName, invite: codes[0]);
-      await bob.createAccount(username: bobName, invite: codes[1]);
+      await alice.createAccount(username: aliceName);
+      await bob.createAccount(username: bobName);
 
       // Firebase gives Alice's app a token, and her mailbox keeps it.
       expect(await alice.notifier.pushToken(), isNotNull);
@@ -124,7 +122,7 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     },
-    skip: invites.isEmpty ? 'needs a service with a Firebase key' : false,
+    skip: service.isEmpty ? 'needs a service with a Firebase key' : false,
     timeout: const Timeout(Duration(minutes: 10)),
   );
 }

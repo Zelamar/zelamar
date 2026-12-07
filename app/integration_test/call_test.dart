@@ -17,25 +17,22 @@ import 'package:zelamar/src/rust/frb_generated.dart';
 /// service. The offer and answer travel through the encrypted chat; the
 /// media goes straight from one to the other.
 ///
-/// Needs a service and two fresh invite codes:
+/// Needs a service:
 ///
 ///     cd server && npx wrangler dev --port 8787
 ///     flutter test integration_test/call_test.dart -d windows \
-///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787 \
-///       --dart-define=ZELAMAR_TEST_INVITES=<code>,<code>
+///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787
 ///
-/// Skipped when no invites are given.
+/// Skipped when no service is given.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(RustLib.init);
 
-  const service = String.fromEnvironment(
-    'ZELAMAR_SERVICE',
-    defaultValue: 'http://127.0.0.1:8787',
-  );
-  const invites = String.fromEnvironment('ZELAMAR_TEST_INVITES');
-  final codes = invites.split(',');
+  const service = String.fromEnvironment('ZELAMAR_SERVICE');
   final run = Random().nextInt(1 << 30).toRadixString(36);
+
+  /// How often each person's connection to the service dropped once made.
+  final drops = <LiveMessenger, int>{};
 
   Future<LiveMessenger> person(String name, {Notifier? notifier}) async {
     final directory = await Directory.systemTemp.createTemp('zl-call-$name-');
@@ -55,7 +52,18 @@ void main() {
       vault: KeyVault(directory.path, profile: 'call-$name-$run'),
       transport: ServiceTransport(Uri.parse(service)),
       notifier: notifier ?? const SilentNotifier(),
+      // Often, so an unanswered ping would show within the test.
+      heartbeat: const Duration(seconds: 2),
     );
+    var online = false;
+    messenger.addListener(() {
+      if (messenger.link == Link.online) {
+        online = true;
+      } else if (online) {
+        online = false;
+        drops[messenger] = (drops[messenger] ?? 0) + 1;
+      }
+    });
     addTearDown(messenger.dispose);
     await messenger.start();
     return messenger;
@@ -86,8 +94,8 @@ void main() {
       final bobsPhone = _BackgroundNotifier();
       final bob = await person('bob', notifier: bobsPhone);
       final bobName = 'qc_${run}_b';
-      await alice.createAccount(username: 'qc_${run}_a', invite: codes[0]);
-      await bob.createAccount(username: bobName, invite: codes[1]);
+      await alice.createAccount(username: 'qc_${run}_a');
+      await bob.createAccount(username: bobName);
       await until(
         () => alice.link == Link.online && bob.link == Link.online,
         'both are online',
@@ -194,8 +202,12 @@ void main() {
         () => alice.chats.single.last?.call?.outcome == CallOutcome.declined,
         'the chat says so',
       );
+
+      // The service answered every ping by itself: no connection dropped.
+      expect(drops[alice] ?? 0, 0, reason: 'Alice stayed connected');
+      expect(drops[bob] ?? 0, 0, reason: 'Bob stayed connected');
     },
-    skip: invites.isEmpty ? 'needs a service and two invites' : null,
+    skip: service.isEmpty ? 'needs a service' : null,
     timeout: const Timeout(Duration(minutes: 3)),
   );
 }

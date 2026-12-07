@@ -52,20 +52,11 @@ describe('claiming a username', () => {
     expect(await response.json()).toEqual({ username: name });
   });
 
-  it('spends an invite exactly once', async () => {
-    const first = await claimBody(await keys(), username());
-    expect((await post('/v0/accounts', first)).status).toBe(201);
-    const second = await claimBody(await keys(), username(), { invite: first.invite });
-    const reused = await post('/v0/accounts', second);
-    expect(reused.status).toBe(403);
-    expect(await reused.json()).toEqual({ error: 'invalid_invite' });
-  });
-
-  it('refuses forged invites', async () => {
-    const forged = await claimBody(await keys(), username(), {
-      invite: 'aaaaa-aaaaa-aaaaa-aaaaa',
-    });
-    expect((await post('/v0/accounts', forged)).status).toBe(403);
+  it('is open to everyone; an invite code from an older app changes nothing', async () => {
+    const plain = await claimBody(await keys(), username());
+    expect((await post('/v0/accounts', plain)).status).toBe(201);
+    const older = await claimBody(await keys(), username(), { invite: 'aaaaa-aaaaa-aaaaa-aaaaa' });
+    expect((await post('/v0/accounts', older)).status).toBe(201);
   });
 
   it.each([

@@ -2,7 +2,7 @@
 # Push wake-ups end to end on a running emulator (ADR-0017): runs
 # integration_test/push_test.dart, sends the app to the background when the
 # test says so, then waits for Firebase's "New message" notification and
-# takes a screenshot of it. Needs ZELAMAR_SERVICE and ZELAMAR_TEST_INVITES.
+# takes a screenshot of it. Needs ZELAMAR_SERVICE.
 # Called by .github/workflows/push-check.yml from the app directory.
 set -uo pipefail
 
@@ -14,8 +14,7 @@ log=screenshots/push-test.log
 adb logcat -c
 
 flutter test integration_test/push_test.dart -d emulator-5554 -r expanded \
-  --dart-define=ZELAMAR_SERVICE="$ZELAMAR_SERVICE" \
-  --dart-define=ZELAMAR_TEST_INVITES="$ZELAMAR_TEST_INVITES" >"$log" 2>&1 &
+  --dart-define=ZELAMAR_SERVICE="$ZELAMAR_SERVICE" >"$log" 2>&1 &
 test_pid=$!
 
 # Waits up to $2 seconds for the app to leave the marker zelamar-push-$1.

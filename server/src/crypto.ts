@@ -47,18 +47,6 @@ export function leadingZeroBits(bytes: Uint8Array): number {
   return bits;
 }
 
-/** HMAC-SHA256 of `data` under `key`. */
-export async function hmacSha256(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
-  const imported = await crypto.subtle.importKey(
-    'raw',
-    key,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  return new Uint8Array(await crypto.subtle.sign('HMAC', imported, data));
-}
-
 /** Milliseconds a signed timestamp may differ from the server clock. */
 export const CLOCK_WINDOW_MS = 5 * 60 * 1000;
 

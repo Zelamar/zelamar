@@ -222,10 +222,7 @@ class FakeMessenger extends Messenger {
   }
 
   @override
-  Future<void> createAccount({
-    required String username,
-    required String invite,
-  }) async {
+  Future<void> createAccount({required String username}) async {
     _maybeFail();
     usernameValue = username;
     phaseValue = MessengerPhase.ready;

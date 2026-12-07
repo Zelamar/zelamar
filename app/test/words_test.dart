@@ -40,7 +40,6 @@ void main() {
   test('every failure has words, and unknown ones a safe fallback', () {
     for (final code in [
       'username_taken',
-      'invalid_invite',
       'unknown_account',
       'offline',
       'rate_limited',
