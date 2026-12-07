@@ -18,11 +18,11 @@ dependencies:
   # Pinned exactly: Dart and Rust halves of the bridge must match.
   flutter_rust_bridge: 2.13.0
   flutter_rust_bridge_hooks: 2.13.0
-  flutter_webrtc: 1.6.2+hotfix.4
+  flutter_webrtc: 1.7.0
   http: ^1.6.0
-  image: ^4.12.0
+  image: ^4.13.1
   path_provider: ^2.1.6
-  record: ^7.1.2
+  record: ^7.2.0
   share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
