@@ -109,6 +109,20 @@ JSON `{"key_packages": [...], "last_resort": ...?}`.
   if the device is not registered.
 - A device replenishes when the count runs low.
 
+## Being counted as active
+
+`POST /v0/accounts/{username}/devices/{device}/seen`, signed, with JSON
+`{"platform": "android", "version": "0.2.4"}` (ADR-0023).
+
+- `platform` is one of `android`, `ios`, `windows`, `macos`, `linux`; any
+  other is counted as `other`. `version` is three numbers, as `0.2.4`.
+- The app sends it at most once a UTC day, while Zelamar is on screen or
+  when the person sends a message. More changes nothing.
+- The account keeps only the last day it, and each of its devices, was
+  seen.
+- Responds `200 {}`. Errors: `400 malformed`, `404 unknown_device` if the
+  device is not registered.
+
 ## Looking up an account
 
 `GET /v0/accounts/{username}` responds with:

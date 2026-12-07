@@ -296,6 +296,15 @@ pub fn device_removed(status: u16, body: &[u8]) -> Result<()> {
     expect_success(status, body, &[200])
 }
 
+/// Reads the answer to [`Device::seen`].
+///
+/// # Errors
+///
+/// [`CoreError::Service`] (`unknown_device`, ...).
+pub fn seen(status: u16, body: &[u8]) -> Result<()> {
+    expect_success(status, body, &[200])
+}
+
 /// Asks the directory which devices `username` has registered, without
 /// taking any key package (ADR-0014).
 ///
@@ -832,6 +841,30 @@ impl Device {
         account_signed(account, "DELETE", path, &json!({}), now_ms)
     }
 
+    /// Tells the service this device's app is open today, for the totals
+    /// (ADR-0023): only its platform and app version go with it. Once a
+    /// day is enough; more changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Malformed`] for a bad username, or a crypto error.
+    pub fn seen(
+        &self,
+        username: &str,
+        platform: &str,
+        version: &str,
+        now_ms: u64,
+    ) -> Result<Request> {
+        let username = normalize_username(username)?;
+        let body = json!({ "platform": platform, "version": version });
+        self.signed(
+            "POST",
+            format!("{}/seen", self.device_path(&username)),
+            &body,
+            now_ms,
+        )
+    }
+
     fn device_path(&self, username: &str) -> String {
         device_path(username, self.id())
     }
@@ -1187,6 +1220,43 @@ mod tests {
         assert!(matches!(
             directory_entry("alice", 404, br#"{"error":"unknown_account"}"#),
             Err(CoreError::Service { status: 404, .. })
+        ));
+    }
+
+    #[test]
+    fn being_seen_tells_only_the_platform_and_version_signed_by_the_device() {
+        let dir = tempfile::tempdir().expect("dir");
+        let account = AccountKey::generate().expect("account");
+        let device = Device::create(
+            &dir.path().join("d.db"),
+            &MasterKey::generate().expect("key"),
+            &account,
+        )
+        .expect("device");
+        let request = device
+            .seen("Alice_92", "android", "0.2.4", TIMESTAMP)
+            .expect("request");
+        assert_eq!(request.method, "POST");
+        assert_eq!(
+            request.path,
+            format!(
+                "/v0/accounts/alice_92/devices/{}/seen",
+                b64(device.id().as_bytes())
+            )
+        );
+        assert_eq!(
+            body_json(&request),
+            json!({ "platform": "android", "version": "0.2.4" })
+        );
+        let names: Vec<_> = request.headers.iter().map(|(name, _)| *name).collect();
+        assert!(names.contains(&"zelamar-signature"));
+        assert!(names.contains(&"zelamar-certificate"));
+        assert!(device.seen("no", "android", "0.2.4", TIMESTAMP).is_err());
+
+        seen(200, b"{}").expect("seen");
+        assert!(matches!(
+            seen(404, br#"{"error":"unknown_device"}"#),
+            Err(CoreError::Service { status: 404, code }) if code == "unknown_device"
         ));
     }
 

@@ -16,6 +16,7 @@
       { "name": "LINK", "class_name": "Link" },
       { "name": "BLOB", "class_name": "Blob" },
       { "name": "PUSH", "class_name": "Push" },
+      { "name": "STATS", "class_name": "Stats" },
     ],
   },
   "migrations": [
@@ -26,12 +27,16 @@
     { "tag": "v5", "new_sqlite_classes": ["Push"] },
     // Sign-up is open to everyone (ADR-0022): the closed-beta invites go.
     { "tag": "v6", "deleted_classes": ["Invites"] },
+    // Totals by day, week and month, never who (ADR-0023).
+    { "tag": "v7", "new_sqlite_classes": ["Stats"] },
   ],
   // Proof-of-work difficulty for claiming a username (protocol/directory.md).
   // FCM_SERVICE_ACCOUNT (a Firebase service account key, JSON) is a secret
   // too; without it push wake-ups are only counted (ADR-0017).
   // TURN_KEY_ID and TURN_KEY_API_TOKEN (a Cloudflare TURN key) are secrets
   // too; without them calls get STUN only and connect directly (ADR-0019).
+  // STATS_KEY opens the totals and ADMIN_KEY the clean-ups (ADR-0023); both
+  // are secrets, and each door is shut while its key is unset.
   "vars": { "WORK_BITS": "21" },
   // Per network address, until anonymous tokens take over (ADR-0012).
   "ratelimits": [

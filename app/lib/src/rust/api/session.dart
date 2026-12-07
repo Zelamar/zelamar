@@ -419,6 +419,16 @@ abstract class Session implements RustOpaqueInterface {
   /// nobody else. Two people compare it to know no one sits between them.
   Future<List<String>?> safetyCode({required String chat});
 
+  /// Reads the answer to [`Session::seen_call`].
+  void seen({required int status, required List<int> body});
+
+  /// Tells the service this device's app is open today, for the totals
+  /// (ADR-0023): only `platform` and the app's `version` go with it.
+  Future<HttpCall> seenCall({
+    required String platform,
+    required String version,
+  });
+
   /// Sends a file already uploaded with [`Session::prepare_file`] into
   /// `chat`, described by the rest.
   Future<void> sendFile({

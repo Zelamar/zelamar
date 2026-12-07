@@ -1017,6 +1017,21 @@ impl Session {
         Ok(service::device_removed(status, &body)?)
     }
 
+    /// Tells the service this device's app is open today, for the totals
+    /// (ADR-0023): only `platform` and the app's `version` go with it.
+    pub fn seen_call(&self, platform: String, version: String) -> Result<HttpCall, SessionError> {
+        Ok(self
+            .device
+            .seen(&self.own_name()?, &platform, &version, now_ms())?
+            .into())
+    }
+
+    /// Reads the answer to [`Session::seen_call`].
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn seen(&self, status: u16, body: Vec<u8>) -> Result<(), SessionError> {
+        Ok(service::seen(status, &body)?)
+    }
+
     /// Takes removed devices of this account out of `chat` in one change.
     /// It goes out with the next [`Session::pending_sends`].
     pub fn remove_own_devices(

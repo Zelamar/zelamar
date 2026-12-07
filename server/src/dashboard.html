@@ -1,0 +1,1132 @@
+<!doctype html>
+<!--
+  The totals, for the people who run Zelamar (ADR-0023). The page holds no
+  data: it takes the key from its address's fragment, which never leaves
+  the browser, and asks /v0/stats with it. Counts only, never who.
+-->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:," />
+    <title>Zelamar · Статистика</title>
+    <style nonce="{{nonce}}">
+      :root {
+        color-scheme: light;
+        --page: #f8f4ee;
+        --card: #ffffff;
+        --sunken: #efe8dd;
+        --hairline: #e8dfd2;
+        --grid: #efe8dd;
+        --axis: #d3c8b9;
+        --ink: #2b231d;
+        --ink-2: #6f645a;
+        --ink-3: #776c61;
+        --mark: #a15f25;
+        --mark-hover: #7e4719;
+        --mark-soft: #d9b590;
+        --band: #f6f1ea;
+        --heat-0: #f6eee3;
+        --heat-1: #7a4318;
+        --focus: #a15f25;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --page: #221c17;
+          --card: #2b231d;
+          --sunken: #3a3029;
+          --hairline: #3f352d;
+          --grid: #362d26;
+          --axis: #54473c;
+          --ink: #f3ede4;
+          --ink-2: #bfb3a6;
+          --ink-3: #a69a8d;
+          --mark: #c98a4b;
+          --mark-hover: #e3aa6e;
+          --mark-soft: #775236;
+          --band: #30271f;
+          --heat-0: #3a3029;
+          --heat-1: #e3ae70;
+          --focus: #d2a878;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          15px/1.45 Geist,
+          'Segoe UI',
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 40px 24px 56px;
+        transition: opacity 0.2s;
+      }
+      main.loading {
+        opacity: 0.6;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 40px/1.1 'Cormorant Garamond',
+          Georgia,
+          serif;
+        letter-spacing: 0.01em;
+      }
+      h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      h3 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--ink-2);
+      }
+      .page-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 28px;
+      }
+      .page-head p {
+        margin: 0;
+        color: var(--ink-2);
+      }
+      .message {
+        margin: 64px auto;
+        max-width: 520px;
+        text-align: center;
+        color: var(--ink-2);
+        font-size: 17px;
+      }
+      .notice {
+        margin: 0 0 16px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: var(--sunken);
+        color: var(--ink-2);
+      }
+      .card {
+        position: relative;
+        background: var(--card);
+        border: 1px solid var(--hairline);
+        border-radius: 16px;
+        padding: 20px 22px;
+        min-width: 0;
+      }
+      .card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .card-head p {
+        margin: 2px 0 0;
+        color: var(--ink-2);
+        font-size: 13px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: 1.3fr repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 40px;
+      }
+      .tile .label {
+        color: var(--ink-2);
+        font-size: 13px;
+      }
+      .tile .value {
+        margin-top: 6px;
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.1;
+      }
+      .tile.hero .value {
+        font-size: 56px;
+      }
+      .tile .context {
+        margin-top: 6px;
+        color: var(--ink-2);
+        font-size: 13px;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin: 0 0 14px;
+      }
+      .range {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--sunken);
+      }
+      .range button,
+      .toggle {
+        border: 0;
+        font: inherit;
+        font-size: 13px;
+        color: var(--ink-2);
+        background: transparent;
+        border-radius: 8px;
+        padding: 5px 12px;
+        cursor: pointer;
+      }
+      .range button[aria-pressed='true'] {
+        background: var(--card);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .toggle {
+        flex: none;
+        border: 1px solid var(--hairline);
+      }
+      .toggle:hover,
+      .range button:hover {
+        color: var(--ink);
+      }
+      button:focus-visible,
+      svg:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 40px;
+      }
+      .grid.stack {
+        margin-bottom: 16px;
+      }
+      .full {
+        margin-bottom: 40px;
+      }
+      .chart {
+        position: relative;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      .chart text {
+        font-size: 11px;
+        fill: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+      }
+      .chart text.end {
+        fill: var(--ink);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .chart text.band-label {
+        fill: var(--ink-3);
+      }
+      .empty {
+        padding: 28px 0;
+        text-align: center;
+        color: var(--ink-3);
+        font-size: 13px;
+      }
+      .tip {
+        position: absolute;
+        z-index: 2;
+        pointer-events: none;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--card);
+        border: 1px solid var(--hairline);
+        box-shadow: 0 6px 18px rgb(43 35 29 / 0.12);
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      .tip strong {
+        display: block;
+        font-size: 15px;
+      }
+      .tip span {
+        color: var(--ink-2);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      th {
+        text-align: left;
+        font-weight: 500;
+        color: var(--ink-2);
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      td {
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--grid);
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      .scroll {
+        max-height: 320px;
+        overflow: auto;
+      }
+      .cohorts {
+        border-collapse: separate;
+        border-spacing: 2px;
+      }
+      .cohorts th,
+      .cohorts td {
+        border: 0;
+        padding: 7px 8px;
+        white-space: nowrap;
+      }
+      .cohorts th.cell {
+        text-align: center;
+      }
+      .cohorts td.cell {
+        text-align: center;
+        border-radius: 4px;
+        min-width: 52px;
+      }
+      .cohorts td.unknown {
+        color: var(--ink-3);
+        background: var(--band);
+      }
+      .bars {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 10px 14px;
+        align-items: center;
+      }
+      .bars .name {
+        font-size: 13px;
+      }
+      .bars .track {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .bars .bar {
+        height: 16px;
+        border-radius: 0 4px 4px 0;
+        background: var(--mark);
+      }
+      footer {
+        margin-top: 8px;
+        color: var(--ink-3);
+        font-size: 13px;
+      }
+      @media (max-width: 900px) {
+        .kpis {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .tile.hero {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (max-width: 720px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="root">
+      <div class="page-head">
+        <h1>Zelamar</h1>
+        <p id="asof">Статистика</p>
+      </div>
+      <div id="content"></div>
+    </main>
+    <script nonce="{{nonce}}">
+      'use strict';
+      (() => {
+        const NS = 'http://www.w3.org/2000/svg';
+        const KEY = 'zelamar-stats-key';
+        const RANGE = 'zelamar-stats-range';
+        const REFRESH_MS = 5 * 60 * 1000;
+        const root = document.getElementById('root');
+        const content = document.getElementById('content');
+        const asof = document.getElementById('asof');
+
+        const number = new Intl.NumberFormat('ru-RU');
+        const plural = new Intl.PluralRules('ru-RU');
+        const utc = { timeZone: 'UTC' };
+        const dayShort = new Intl.DateTimeFormat('ru-RU', {
+          ...utc,
+          day: 'numeric',
+          month: 'short',
+        });
+        const dayLong = new Intl.DateTimeFormat('ru-RU', { ...utc, day: 'numeric', month: 'long' });
+        const dayYear = new Intl.DateTimeFormat('ru-RU', {
+          ...utc,
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+        const monthShort = new Intl.DateTimeFormat('ru-RU', { ...utc, month: 'short' });
+        const monthLong = new Intl.DateTimeFormat('ru-RU', {
+          ...utc,
+          month: 'long',
+          year: 'numeric',
+        });
+        const clock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+        const date = (text) =>
+          new Date(text.length === 7 ? text + '-01T00:00:00Z' : text + 'T00:00:00Z');
+        const clean = (text) => text.replace(/\.$/u, '').replace(/\. /u, ' ');
+        const short = (day) => clean(dayShort.format(date(day)));
+        const people = (n) =>
+          number.format(n) +
+          ' ' +
+          { one: 'человек', few: 'человека', many: 'человек', other: 'человека' }[plural.select(n)];
+
+        let key = null;
+        let report = null;
+        let range = Number(sessionStorage.getItem(RANGE)) || 30;
+        const redraws = [];
+
+        function readKey() {
+          const found = /(?:^#|&)k=([A-Za-z0-9_-]{32,})/u.exec(location.hash);
+          if (found !== null) {
+            sessionStorage.setItem(KEY, found[1]);
+            history.replaceState(null, '', location.pathname);
+            return found[1];
+          }
+          return sessionStorage.getItem(KEY);
+        }
+
+        function el(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined) node.textContent = text;
+          return node;
+        }
+
+        function svg(tag, attributes) {
+          const node = document.createElementNS(NS, tag);
+          for (const [name, value] of Object.entries(attributes || {})) {
+            node.setAttribute(name, String(value));
+          }
+          return node;
+        }
+
+        function message(text) {
+          content.replaceChildren(el('p', 'message', text));
+        }
+
+        // ---- data ------------------------------------------------------
+
+        const plusDays = (day, n) =>
+          new Date(date(day).getTime() + n * 86400000).toISOString().slice(0, 10);
+        const monthEnd = (month) => {
+          const first = date(month);
+          return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0))
+            .toISOString()
+            .slice(0, 10);
+        };
+        const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+        /** Whether a period ending on `last` (a day) was over before counting began. */
+        const uncounted = (last) => last < report.started;
+
+        function dayPoints(field, known) {
+          const days = report.days.slice(-range);
+          return days.map((row, index) => ({
+            label: short(row.day),
+            tip:
+              clean(dayLong.format(date(row.day))) +
+              (index === days.length - 1 ? ', ещё идёт' : ''),
+            value: row[field],
+            unknown: !known && uncounted(row.day),
+            partial: index === days.length - 1,
+          }));
+        }
+
+        function weekPoints() {
+          return report.weeks.map((row, index) => ({
+            label: short(row.week),
+            tip:
+              'Неделя с ' +
+              clean(dayLong.format(date(row.week))) +
+              (index === report.weeks.length - 1 ? ', ещё идёт' : ''),
+            value: row.active,
+            unknown: uncounted(plusDays(row.week, 6)),
+            partial: index === report.weeks.length - 1,
+          }));
+        }
+
+        function monthPoints() {
+          return report.months.map((row, index) => ({
+            label: clean(monthShort.format(date(row.month))),
+            tip:
+              capital(monthLong.format(date(row.month)).replace(/ г\.$/u, '')) +
+              (index === report.months.length - 1 ? ', ещё идёт' : ''),
+            value: row.active,
+            unknown: uncounted(monthEnd(row.month)),
+            partial: index === report.months.length - 1,
+          }));
+        }
+
+        // ---- charts ----------------------------------------------------
+
+        /** Clean ticks from 0 to at least `max`. */
+        function ticks(max) {
+          if (max <= 0) return [0, 1];
+          const raw = max / 3;
+          const power = 10 ** Math.floor(Math.log10(raw));
+          const step = Math.max(
+            1,
+            [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw),
+          );
+          const top = Math.ceil(max / step) * step;
+          const result = [];
+          for (let at = 0; at <= top; at += step) result.push(at);
+          return result;
+        }
+
+        /** A column chart of `points`, one series, with hover, keys and a caption. */
+        function columns(host, points, name) {
+          const tip = el('div', 'tip');
+          tip.hidden = true;
+          let active = -1;
+
+          function draw() {
+            const width = Math.max(240, host.clientWidth);
+            const plot = 140;
+            const top = 20;
+            const axis = 22;
+            const left = 30;
+            const right = 6;
+            const height = top + plot + axis;
+            const known = points.filter((p) => !p.unknown);
+            const scale = ticks(Math.max(0, ...known.map((p) => p.value)));
+            const max = scale[scale.length - 1];
+            const slot = (width - left - right) / points.length;
+            const bar = Math.max(1, Math.min(24, slot - 2));
+            const y = (v) => top + plot - (v / max) * plot;
+            const x = (i) => left + i * slot + (slot - bar) / 2;
+
+            const chart = svg('svg', {
+              viewBox: '0 0 ' + width + ' ' + height,
+              height,
+              role: 'img',
+              tabindex: 0,
+              'aria-label': name + ': ' + summary(points),
+            });
+
+            const firstKnown = points.findIndex((p) => !p.unknown);
+            const unknownEnd = firstKnown === -1 ? points.length : firstKnown;
+            // Days nobody counted are a quiet band, not zeros.
+            const bandWidth = unknownEnd * slot;
+            if (unknownEnd > 0) {
+              chart.append(
+                svg('rect', {
+                  x: left,
+                  y: top,
+                  width: bandWidth,
+                  height: plot,
+                  fill: 'var(--band)',
+                  rx: 4,
+                }),
+              );
+              if (bandWidth > 96) {
+                const text = svg('text', {
+                  x: left + bandWidth / 2,
+                  y: top + plot / 2 + 4,
+                  'text-anchor': 'middle',
+                  class: 'band-label',
+                });
+                text.textContent = 'до начала счёта';
+                chart.append(text);
+              }
+            }
+
+            for (const value of scale) {
+              chart.append(
+                svg('line', {
+                  // Gridlines stay out of the band, so its label reads clean.
+                  x1: value === 0 ? left : left + bandWidth,
+                  x2: width - right,
+                  y1: y(value),
+                  y2: y(value),
+                  stroke: value === 0 ? 'var(--axis)' : 'var(--grid)',
+                  'stroke-width': 1,
+                  'shape-rendering': 'crispEdges',
+                }),
+              );
+              const label = svg('text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end' });
+              label.textContent = number.format(value);
+              chart.append(label);
+            }
+
+            const marks = [];
+            points.forEach((point, i) => {
+              if (point.unknown || point.value <= 0) {
+                marks.push(null);
+                return;
+              }
+              const h = Math.max(2, (point.value / max) * plot);
+              const r = Math.min(4, bar / 2, h);
+              const x0 = x(i);
+              const y0 = top + plot;
+              const d =
+                'M' +
+                x0 +
+                ',' +
+                y0 +
+                'V' +
+                (y0 - h + r) +
+                'Q' +
+                x0 +
+                ',' +
+                (y0 - h) +
+                ' ' +
+                (x0 + r) +
+                ',' +
+                (y0 - h) +
+                'H' +
+                (x0 + bar - r) +
+                'Q' +
+                (x0 + bar) +
+                ',' +
+                (y0 - h) +
+                ' ' +
+                (x0 + bar) +
+                ',' +
+                (y0 - h + r) +
+                'V' +
+                y0 +
+                'Z';
+              const mark = svg('path', {
+                d,
+                fill: point.partial ? 'var(--mark-soft)' : 'var(--mark)',
+              });
+              marks.push(mark);
+              chart.append(mark);
+            });
+
+            // The value of the newest period, at its tip.
+            const lastIndex = points.length - 1;
+            const last = points[lastIndex];
+            if (last && !last.unknown) {
+              const end = svg('text', {
+                x: x(lastIndex) + bar / 2,
+                y: y(last.value) - 6,
+                'text-anchor': lastIndex === 0 ? 'start' : 'middle',
+                class: 'end',
+              });
+              end.textContent = number.format(last.value);
+              chart.append(end);
+            }
+
+            // Dates along the bottom, spaced to fit, counted back from the newest.
+            const every = Math.ceil(points.length / Math.max(2, Math.floor((width - left) / 64)));
+            points.forEach((point, i) => {
+              if ((lastIndex - i) % every !== 0) return;
+              const label = svg('text', {
+                x: x(i) + bar / 2,
+                y: top + plot + 16,
+                'text-anchor': 'middle',
+              });
+              label.textContent = point.label;
+              chart.append(label);
+            });
+
+            // Hit areas: the whole column of each slot, wider than its bar.
+            points.forEach((_, i) => {
+              const hit = svg('rect', {
+                x: left + i * slot,
+                y: top,
+                width: slot,
+                height: plot,
+                fill: 'transparent',
+              });
+              hit.addEventListener('pointerenter', () => show(i));
+              chart.append(hit);
+            });
+            chart.addEventListener('pointerleave', hide);
+            chart.addEventListener('blur', hide);
+            chart.addEventListener('focus', () => show(active >= 0 ? active : lastIndex));
+            chart.addEventListener('keydown', (event) => {
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                const step = event.key === 'ArrowLeft' ? -1 : 1;
+                show(Math.min(lastIndex, Math.max(0, (active < 0 ? lastIndex : active) + step)));
+              } else if (event.key === 'Escape') {
+                hide();
+              }
+            });
+
+            function show(i) {
+              if (active >= 0 && marks[active]) {
+                marks[active].setAttribute(
+                  'fill',
+                  points[active].partial ? 'var(--mark-soft)' : 'var(--mark)',
+                );
+              }
+              active = i;
+              if (marks[i]) marks[i].setAttribute('fill', 'var(--mark-hover)');
+              const point = points[i];
+              tip.replaceChildren(
+                el('strong', '', point.unknown ? 'не считали' : number.format(point.value)),
+                el('span', '', point.tip),
+              );
+              tip.hidden = false;
+              const center = x(i) + bar / 2;
+              const box = tip.getBoundingClientRect();
+              const leftAt = Math.min(Math.max(0, center - box.width / 2), width - box.width);
+              tip.style.left = leftAt + 'px';
+              tip.style.top =
+                Math.max(0, y(point.unknown ? 0 : point.value) - box.height - 10) + 'px';
+            }
+
+            function hide() {
+              if (active >= 0 && marks[active]) {
+                marks[active].setAttribute(
+                  'fill',
+                  points[active].partial ? 'var(--mark-soft)' : 'var(--mark)',
+                );
+              }
+              active = -1;
+              tip.hidden = true;
+            }
+
+            host.replaceChildren(chart, tip);
+          }
+
+          draw();
+          redraws.push(() => {
+            if (host.isConnected) draw();
+          });
+        }
+
+        function summary(points) {
+          const known = points.filter((p) => !p.unknown);
+          if (known.length === 0) return 'ещё не считали';
+          const last = known[known.length - 1];
+          const max = Math.max(...known.map((p) => p.value));
+          return (
+            'последнее значение ' + number.format(last.value) + ', наибольшее ' + number.format(max)
+          );
+        }
+
+        function table(headings, rows) {
+          const box = el('div', 'scroll');
+          const t = el('table');
+          const head = el('tr');
+          headings.forEach((heading, i) => head.append(el('th', i > 0 ? 'num' : '', heading)));
+          t.append(head);
+          for (const row of rows) {
+            const tr = el('tr');
+            row.forEach((cell, i) => tr.append(el('td', i > 0 ? 'num' : '', cell)));
+            t.append(tr);
+          }
+          box.append(t);
+          return box;
+        }
+
+        /** A card holding a chart, with a switch to the same numbers as a table. */
+        function card(parent, title, note, drawChart, rows, headings) {
+          const box = el('section', 'card');
+          const head = el('div', 'card-head');
+          const titles = el('div');
+          titles.append(el('h3', '', title));
+          if (note) titles.append(el('p', '', note));
+          const toggle = el('button', 'toggle', 'Таблица');
+          toggle.type = 'button';
+          toggle.setAttribute('aria-pressed', 'false');
+          head.append(titles, toggle);
+          const chart = el('div', 'chart');
+          const numbers = table(headings, rows);
+          numbers.hidden = true;
+          toggle.addEventListener('click', () => {
+            const showTable = numbers.hidden;
+            numbers.hidden = !showTable;
+            chart.hidden = showTable;
+            toggle.textContent = showTable ? 'График' : 'Таблица';
+            toggle.setAttribute('aria-pressed', String(showTable));
+            if (!showTable) redraws.forEach((redraw) => redraw());
+          });
+          box.append(head, chart, numbers);
+          parent.append(box);
+          drawChart(chart);
+          return box;
+        }
+
+        function pointRows(points) {
+          return points
+            .slice()
+            .reverse()
+            .map((p) => [
+              p.tip.replace(/, ещё идёт$/u, ' (ещё идёт)'),
+              p.unknown ? '—' : number.format(p.value),
+            ]);
+        }
+
+        function seriesCard(parent, title, note, points, heading) {
+          card(parent, title, note, (host) => columns(host, points, title), pointRows(points), [
+            heading,
+            'Число',
+          ]);
+        }
+
+        // ---- the sections ---------------------------------------------
+
+        function tile(parent, label, value, context, hero) {
+          const box = el('section', 'card tile' + (hero ? ' hero' : ''));
+          box.append(
+            el('div', 'label', label),
+            el('div', 'value', value),
+            el('div', 'context', context),
+          );
+          parent.append(box);
+        }
+
+        function sum(rows, field) {
+          return rows.reduce((total, row) => total + row[field], 0);
+        }
+
+        function kpis() {
+          const row = el('div', 'kpis');
+          const days = report.days;
+          const today = days[days.length - 1];
+          const yesterday = days[days.length - 2];
+          const weeks = report.weeks;
+          const months = report.months;
+          const known = (value, last) => (uncounted(last) ? '—' : number.format(value));
+
+          tile(
+            row,
+            'Людей в Zelamar',
+            number.format(report.accounts),
+            'все, у кого есть аккаунт',
+            true,
+          );
+          tile(
+            row,
+            'Заходили сегодня',
+            number.format(today.active),
+            'вчера: ' + known(yesterday.active, yesterday.day),
+          );
+          const thisWeek = weeks[weeks.length - 1];
+          const lastWeek = weeks[weeks.length - 2];
+          tile(
+            row,
+            'На этой неделе',
+            number.format(thisWeek.active),
+            'прошлая неделя: ' + known(lastWeek.active, plusDays(lastWeek.week, 6)),
+          );
+          const thisMonth = months[months.length - 1];
+          const lastMonth = months[months.length - 2];
+          tile(
+            row,
+            'В этом месяце',
+            number.format(thisMonth.active),
+            'прошлый месяц: ' + known(lastMonth.active, monthEnd(lastMonth.month)),
+          );
+          tile(
+            row,
+            'Новых за 7 дней',
+            number.format(sum(days.slice(-7), 'signups')),
+            'неделей раньше: ' + number.format(sum(days.slice(-14, -7), 'signups')),
+          );
+          return row;
+        }
+
+        function daily() {
+          const box = el('div');
+          const head = el('div', 'section-head');
+          head.append(el('h2', '', 'По дням'));
+          const presets = el('div', 'range');
+          presets.setAttribute('role', 'group');
+          presets.setAttribute('aria-label', 'Сколько дней показать');
+          for (const days of [7, 30, 60]) {
+            const button = el('button', '', days + ' дней');
+            button.type = 'button';
+            button.setAttribute('aria-pressed', String(days === range));
+            button.addEventListener('click', () => {
+              range = days;
+              sessionStorage.setItem(RANGE, String(days));
+              render();
+            });
+            presets.append(button);
+          }
+          head.append(presets);
+          box.append(head);
+
+          const grid = el('div', 'grid');
+          seriesCard(grid, 'Заходили', 'людей за день', dayPoints('active', false), 'День');
+          seriesCard(grid, 'Новые люди', 'регистраций за день', dayPoints('signups', true), 'День');
+          seriesCard(
+            grid,
+            'Отправлено',
+            'сообщения вместе с отметками о прочтении',
+            dayPoints('sends', false),
+            'День',
+          );
+          seriesCard(grid, 'Звонки', 'звонков за день', dayPoints('calls', false), 'День');
+          box.append(grid);
+          return box;
+        }
+
+        function longer() {
+          const box = el('div');
+          const head = el('div', 'section-head');
+          head.append(el('h2', '', 'Заходили за неделю и за месяц'));
+          box.append(head);
+          const grid = el('div', 'grid');
+          seriesCard(grid, 'По неделям', 'людей за неделю, с понедельника', weekPoints(), 'Неделя');
+          seriesCard(grid, 'По месяцам', 'людей за месяц', monthPoints(), 'Месяц');
+          box.append(grid);
+          return box;
+        }
+
+        // Sequential shading: from the surface's near-zero step to the full one, in OKLab.
+        function toLinear(c) {
+          c /= 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        }
+        function toByte(c) {
+          const v = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+          return Math.round(Math.min(1, Math.max(0, v)) * 255);
+        }
+        function oklab(hex) {
+          const [r, g, b] = [1, 3, 5].map((i) => toLinear(parseInt(hex.slice(i, i + 2), 16)));
+          const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+          const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+          const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+          return [
+            0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+          ];
+        }
+        function rgb([L, a, b]) {
+          const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+          const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+          const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+          return [
+            toByte(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+            toByte(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+            toByte(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+          ];
+        }
+        function shade(share) {
+          const style = getComputedStyle(document.documentElement);
+          const from = oklab(style.getPropertyValue('--heat-0').trim());
+          const to = oklab(style.getPropertyValue('--heat-1').trim());
+          const mixed = from.map((v, i) => v + (to[i] - v) * share);
+          const [r, g, b] = rgb(mixed);
+          return { fill: 'rgb(' + r + ' ' + g + ' ' + b + ')', light: mixed[0] > 0.62 };
+        }
+
+        function cohorts() {
+          const box = el('section', 'card full');
+          const head = el('div', 'card-head');
+          const titles = el('div');
+          titles.append(
+            el('h3', '', 'Возвращаются ли люди'),
+            el(
+              'p',
+              '',
+              'Люди по неделе, когда пришли: какая часть из них заходила в ту же неделю, через одну, через две…',
+            ),
+          );
+          head.append(titles);
+          box.append(head);
+          const list = report.cohorts;
+          if (list.length === 0) {
+            box.append(el('p', 'empty', 'За последние 12 недель новых людей не было'));
+            return box;
+          }
+          const width = Math.max(...list.map((c) => c.active.length));
+          const scroll = el('div', 'scroll');
+          const t = el('table', 'cohorts');
+          const header = el('tr');
+          header.append(el('th', '', 'Пришли'), el('th', 'num', 'Людей'));
+          for (let i = 0; i < width; i++) {
+            header.append(el('th', 'cell', i === 0 ? 'та же неделя' : 'через ' + i));
+          }
+          t.append(header);
+          for (const cohort of list.slice().reverse()) {
+            const tr = el('tr');
+            tr.append(
+              el('td', '', 'неделя с ' + short(cohort.week)),
+              el('td', 'num', number.format(cohort.size)),
+            );
+            cohort.active.forEach((count) => {
+              if (count === null) {
+                const td = el('td', 'cell unknown', '—');
+                td.title = 'Тогда ещё не считали';
+                tr.append(td);
+                return;
+              }
+              const share = cohort.size > 0 ? Math.min(1, count / cohort.size) : 0;
+              const td = el('td', 'cell', Math.round(share * 100) + '%');
+              const color = shade(share);
+              td.style.background = color.fill;
+              td.style.color = color.light ? '#2b231d' : '#ffffff';
+              td.title = count + ' из ' + people(cohort.size);
+              tr.append(td);
+            });
+            t.append(tr);
+          }
+          scroll.append(t);
+          box.append(scroll);
+          return box;
+        }
+
+        const PLATFORMS = {
+          android: 'Android',
+          ios: 'iPhone',
+          windows: 'Windows',
+          macos: 'Mac',
+          linux: 'Linux',
+          other: 'Другие',
+        };
+
+        function ranked(parent, title, note, counts, nameOf) {
+          const entries = Object.entries(counts).sort(
+            (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+          );
+          card(
+            parent,
+            title,
+            note,
+            (host) => {
+              if (entries.length === 0) {
+                host.append(el('p', 'empty', 'Пока никто не заходил'));
+                return;
+              }
+              const max = entries[0][1];
+              const list = el('div', 'bars');
+              for (const [name, value] of entries) {
+                const track = el('div', 'track');
+                const bar = el('div', 'bar');
+                bar.style.width = 'calc((100% - 40px) * ' + value / max + ')';
+                track.append(bar, el('span', '', number.format(value)));
+                list.append(el('div', 'name', nameOf(name)), track);
+              }
+              host.append(list);
+            },
+            entries.map(([name, value]) => [nameOf(name), number.format(value)]),
+            ['', 'Устройств'],
+          );
+        }
+
+        function devices() {
+          const days = report.days;
+          let row = days[days.length - 1];
+          let when = 'сегодня';
+          const empty = (r) => Object.keys(r.platforms).length === 0;
+          if (empty(row) && days.length > 1 && !empty(days[days.length - 2])) {
+            row = days[days.length - 2];
+            when = 'вчера';
+          }
+          const box = el('div');
+          const head = el('div', 'section-head');
+          head.append(el('h2', '', 'Устройства ' + when));
+          box.append(head);
+          const grid = el('div', 'grid');
+          ranked(
+            grid,
+            'Системы',
+            'устройств, на которых открывали Zelamar',
+            row.platforms,
+            (n) => PLATFORMS[n] || n,
+          );
+          ranked(
+            grid,
+            'Версии приложения',
+            'устройств с этой версией',
+            row.versions,
+            (n) => 'Zelamar ' + n,
+          );
+          box.append(grid);
+          return box;
+        }
+
+        function render() {
+          redraws.length = 0;
+          const started = clean(dayYear.format(date(report.started))).replace(/ г\.?$/u, '');
+          const footer = el(
+            'footer',
+            '',
+            'Здесь только общие числа: сервер не знает, кто именно заходил или кому писал. Счёт идёт с ' +
+              started +
+              '; дни — по Гринвичу.',
+          );
+          content.replaceChildren(kpis(), daily(), longer(), cohorts(), devices(), footer);
+          // Charts measure their width once they are on the page.
+          redraws.forEach((redraw) => redraw());
+          asof.textContent = 'Статистика · обновлено в ' + clock.format(new Date());
+        }
+
+        async function load() {
+          root.classList.add('loading');
+          try {
+            const response = await fetch('/v0/stats', {
+              headers: { authorization: 'Bearer ' + key },
+              cache: 'no-store',
+            });
+            if (response.status === 404) {
+              sessionStorage.removeItem(KEY);
+              message('Ключ не подошёл. Откройте статистику ярлыком на Рабочем столе.');
+              return;
+            }
+            if (!response.ok) throw new Error(String(response.status));
+            report = await response.json();
+            render();
+          } catch {
+            if (report === null) {
+              message('Нет связи с сервером. Попробую снова через пять минут.');
+            } else {
+              asof.textContent = 'Нет связи с сервером: показаны прошлые данные';
+            }
+          } finally {
+            root.classList.remove('loading');
+          }
+        }
+
+        key = readKey();
+        if (key === null) {
+          message('Откройте статистику ярлыком на Рабочем столе: в нём ключ.');
+          return;
+        }
+        let resizing = 0;
+        addEventListener('resize', () => {
+          cancelAnimationFrame(resizing);
+          resizing = requestAnimationFrame(() => redraws.forEach((redraw) => redraw()));
+        });
+        void load();
+        setInterval(() => void load(), REFRESH_MS);
+      })();
+    </script>
+  </body>
+</html>

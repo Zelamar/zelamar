@@ -31,6 +31,9 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.47.7"
+  # Opens the totals of the local service the call test runs against;
+  # test-only, never a real key.
+  ZELAMAR_STATS_KEY: ci-only-stats-key-0123456789abcdefghijkl
 
 defaults:
   run:
@@ -103,9 +106,12 @@ jobs:
         shell: bash
         env:
           WRANGLER_SEND_METRICS: "false"
+        # The stats key opens this local service's totals for the call test
+        # to check (ADR-0023); it is not a secret anywhere else.
         run: |
           npm ci
-          nohup npx wrangler dev --port 8787 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          nohup npx wrangler dev --port 8787 --var "STATS_KEY:$ZELAMAR_STATS_KEY" \
+            > "$RUNNER_TEMP/wrangler.log" 2>&1 &
           for _ in $(seq 1 60); do
             curl -sf http://127.0.0.1:8787/health && exit 0
             sleep 2
@@ -123,7 +129,8 @@ jobs:
           for attempt in 1 2; do
             taskkill //F //IM zelamar.exe > /dev/null 2>&1 || true
             flutter test integration_test/call_test.dart -d windows \
-              --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787 && exit 0
+              --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787 \
+              --dart-define=ZELAMAR_STATS_KEY=$ZELAMAR_STATS_KEY && exit 0
           done
           exit 1
 

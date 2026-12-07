@@ -61,6 +61,9 @@ It **can see**, and this is metadata we accept for v1:
 - **That a device is about to call or pick up**, when it asks for call
   servers or marks an offer urgent, and how long a call lasts if it goes
   through the relay.
+- **The last day an account and each of its devices were used**, with the
+  device's platform and app version (ADR-0023). It keeps totals by day,
+  week and month, and no record of earlier days.
 
 It **can deny service**: drop, delay or refuse anything. Clients retry, and
 messages wait in the outbox; nothing is lost on the device.

@@ -4,8 +4,8 @@
  * The Worker routes and runs stateless checks; state lives in Durable
  * Objects: `Account` per @username, `Mailbox` per device mailbox, `Group`
  * per chat (the commit sequencer), `Link` per device-linking slot, `Blob`
- * per file and `Push` for wake-ups. The service never sees plaintext or
- * who sent a message.
+ * per file, `Push` for wake-ups and `Stats` for the totals. The service
+ * never sees plaintext or who sent a message.
  */
 import packageJson from '../package.json';
 import { MAX_DIRECTORY_BATCH } from './account';
@@ -21,10 +21,13 @@ import {
 } from './frames';
 import { failure, json, parseObject, readBody, respond, type Reply } from './http';
 import { MAX_CHUNK, MAX_CHUNKS } from './blob';
+import { dashboard } from './dashboard';
 import { iceServers, turnKey } from './ice';
 import { type LinkPart, linkMessage, MAX_LINK_ANSWER } from './link';
 import type { Wake } from './mailbox';
+import { admin, stats } from './operator';
 import type { SignedRequest } from './signed';
+import { addUp, dayOf } from './stats';
 import { normalizeUsername } from './username';
 
 export { Account } from './account';
@@ -33,6 +36,7 @@ export { Group } from './group';
 export { Link } from './link';
 export { Mailbox } from './mailbox';
 export { Push } from './push';
+export { Stats } from './stats';
 
 const SERVICE_NAME = 'zelamar';
 /** Largest JSON body: 100 key packages of 16 KiB, base64url, with room. */
@@ -47,9 +51,9 @@ const MAX_SMALL_BODY = 8 * 1024;
 const FAN_OUT_BATCH = 8;
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     try {
-      return await route(request, env);
+      return await route(request, env, ctx);
     } catch (error) {
       // Never leak internals; the trace is in Workers Logs.
       console.error(JSON.stringify({ event: 'unhandled', message: String(error) }));
@@ -58,12 +62,15 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { pathname } = new URL(request.url);
   const parts = pathname.split('/').filter((part) => part !== '');
 
   if (pathname === '/health') {
     return health(request);
+  }
+  if (pathname === '/stats') {
+    return only(request, 'GET') ?? dashboard(env);
   }
   if (parts[0] !== 'v0') {
     return json({ error: 'not_found' }, 404);
@@ -71,7 +78,17 @@ async function route(request: Request, env: Env): Promise<Response> {
   const [, resource, name, sub, device, leaf] = parts;
 
   if (resource === 'deliver' && parts.length === 2) {
-    return only(request, 'POST') ?? respond(await deliver(request, env));
+    return only(request, 'POST') ?? respond(await deliver(request, env, ctx));
+  }
+  if (resource === 'stats' && parts.length === 2) {
+    return only(request, 'GET') ?? respond(await stats(request, env));
+  }
+  if (
+    resource === 'admin' &&
+    (name === 'accounts' || name === 'forget' || name === 'recount') &&
+    parts.length === 3
+  ) {
+    return only(request, 'POST') ?? respond(await admin(request, env, name));
   }
   if (resource === 'groups' && name !== undefined && sub === 'commits' && parts.length === 4) {
     return only(request, 'POST') ?? respond(await commit(request, env, name));
@@ -122,6 +139,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (parts.length === 6 && leaf === 'key-packages') {
       return only(request, 'POST') ?? respond(await signed(request, env, name, device, 'publish'));
     }
+    if (parts.length === 6 && leaf === 'seen') {
+      return only(request, 'POST') ?? respond(await signed(request, env, name, device, 'seen'));
+    }
   }
   if (resource === 'blobs' && name !== undefined && sub !== undefined && parts.length === 4) {
     if (request.method === 'PUT') {
@@ -160,7 +180,7 @@ async function allowed(limiter: RateLimit, request: Request): Promise<boolean> {
   return (await limiter.limit({ key })).success;
 }
 
-async function deliver(request: Request, env: Env): Promise<Reply> {
+async function deliver(request: Request, env: Env, ctx: ExecutionContext): Promise<Reply> {
   if (!(await allowed(env.DELIVER_LIMITER, request))) {
     return failure(429, 'rate_limited');
   }
@@ -179,12 +199,27 @@ async function deliver(request: Request, env: Env): Promise<Reply> {
   // The sender marks a call's offer urgent: a phone that is away fetches it
   // at once (ADR-0019).
   const wake: Wake = request.headers.get('zelamar-wake') === 'call' ? 'call' : 'message';
-  return { status: 202, body: { delivered: await fanOut(env, frame, wake) } };
+  const { delivered, fresh } = await fanOut(env, frame, wake);
+  if (fresh > 0) {
+    // Counted once, however many devices it went to; not again when resent
+    // (ADR-0023). A call's offer is the urgent one.
+    const key = wake === 'call' ? 'calls' : 'sends';
+    ctx.waitUntil(addUp(env, [{ period: `d:${dayOf(Date.now())}`, key, by: 1 }]));
+  }
+  return { status: 202, body: { delivered } };
 }
 
-/** Puts one envelope per recipient into their mailboxes; returns how many took it. */
-async function fanOut(env: Env, delivery: Delivery, wake: Wake = 'message'): Promise<number> {
+/**
+ * Puts one envelope per recipient into their mailboxes; returns how many
+ * took it, and how many of those had not had it before.
+ */
+async function fanOut(
+  env: Env,
+  delivery: Delivery,
+  wake: Wake = 'message',
+): Promise<{ delivered: number; fresh: number }> {
   let delivered = 0;
+  let fresh = 0;
   for (let at = 0; at < delivery.recipients.length; at += FAN_OUT_BATCH) {
     const batch = delivery.recipients.slice(at, at + FAN_OUT_BATCH);
     const outcomes = await Promise.all(
@@ -199,8 +234,9 @@ async function fanOut(env: Env, delivery: Delivery, wake: Wake = 'message'): Pro
     delivered += outcomes.filter(
       (outcome) => outcome === 'queued' || outcome === 'duplicate',
     ).length;
+    fresh += outcomes.filter((outcome) => outcome === 'queued').length;
   }
-  return delivered;
+  return { delivered, fresh };
 }
 
 /** A commit through its chat's sequencer: the first one for an epoch wins. */
@@ -228,8 +264,8 @@ async function commit(request: Request, env: Env, group: string): Promise<Reply>
   }
   // The commit first, then the welcome: newcomers can only use a welcome
   // once the others are in the new epoch.
-  const delivered = await fanOut(env, frame.commit);
-  const welcomed = frame.welcome === null ? 0 : await fanOut(env, frame.welcome);
+  const { delivered } = await fanOut(env, frame.commit);
+  const welcomed = frame.welcome === null ? 0 : (await fanOut(env, frame.welcome)).delivered;
   return { status: 202, body: { epoch: advance.epoch, delivered, welcomed } };
 }
 
@@ -558,7 +594,7 @@ async function signed(
   env: Env,
   name: string,
   device: string,
-  action: 'register' | 'publish' | 'remove',
+  action: 'register' | 'publish' | 'remove' | 'seen',
 ): Promise<Reply> {
   const username = normalizeUsername(name);
   if (username === null || name !== username) {
@@ -579,6 +615,9 @@ async function signed(
   const holder = env.ACCOUNT.getByName(username);
   if (action === 'remove') {
     return holder.removeDevice(device, parts, request.headers.get('zelamar-account-signature'));
+  }
+  if (action === 'seen') {
+    return holder.seen(device, parts);
   }
   return action === 'register'
     ? holder.registerDevice(device, parts)

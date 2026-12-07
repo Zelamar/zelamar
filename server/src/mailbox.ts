@@ -220,6 +220,20 @@ export class Mailbox extends DurableObject<Env> {
     return 'queued';
   }
 
+  /** Erases the mailbox and closes its connections; for the operator's clean-ups. */
+  async forget(): Promise<void> {
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        socket.close(1000, 'forgotten');
+      } catch {
+        // Already closed.
+      }
+    }
+    this.queued = null;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+
   /** Opens a live connection for the mailbox's owner. */
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {

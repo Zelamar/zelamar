@@ -21,6 +21,7 @@ import 'package:zelamar/src/rust/api/session.dart';
 import 'package:zelamar/src/rust/api/session.dart'
     as core
     show normalizeUsername;
+import 'package:zelamar/src/version.dart';
 
 /// How long a link code works (`protocol/linking.md`).
 const _linkLifetime = Duration(minutes: 10);
@@ -129,6 +130,38 @@ class LiveMessenger extends Messenger {
 
   @override
   Future<void> turnOnNotifications() => notifier.openNotificationSettings();
+
+  /// The UTC day this device last told the service Zelamar was in use.
+  String? _seenOn;
+
+  /// Tells the service, once a UTC day, that Zelamar is in use on this
+  /// device (ADR-0023): its platform and version, nothing else. Only while
+  /// it is on screen, never for a wake-up in the background, unless the
+  /// person [acting] did something themselves.
+  Future<void> _markSeen({bool acting = false}) async {
+    final session = _session;
+    final day = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    if (session == null || _phase != MessengerPhase.ready || _seenOn == day) {
+      return;
+    }
+    _seenOn = day;
+    try {
+      if (!acting && !await notifier.inFront()) {
+        _seenOn = null;
+        return;
+      }
+      final (status, body) = await transport.send(
+        await session.seenCall(
+          platform: Platform.operatingSystem,
+          version: appVersion,
+        ),
+      );
+      session.seen(status: status, body: body);
+    } on Object {
+      // Not counted this time; the next chance tries again.
+      _seenOn = null;
+    }
+  }
 
   Future<void> _checkNotifications() async {
     final off = await notifier.notificationsAllowed() == false;
@@ -691,6 +724,7 @@ class LiveMessenger extends Messenger {
     await _ready.sendText(chat: chat, text: text);
     await _refreshChats(chat);
     unawaited(_flush());
+    unawaited(_markSeen(acting: true));
   });
 
   @override
@@ -745,6 +779,7 @@ class LiveMessenger extends Messenger {
 
   @override
   Future<void> markRead(String chat) => _guard(() async {
+    unawaited(_markSeen());
     final covered = await _ready.markRead(chat: chat);
     if (covered > 0) {
       await _refreshChats(null);
@@ -941,8 +976,12 @@ class LiveMessenger extends Messenger {
       }),
     );
     _lifecycle ??= AppLifecycleListener(
-      onResume: () => unawaited(_checkNotifications()),
+      onResume: () {
+        unawaited(_checkNotifications());
+        unawaited(_markSeen());
+      },
     );
+    unawaited(_markSeen());
     unawaited(_registerPush());
     await _refreshChats(null);
     unawaited(_runMailbox());

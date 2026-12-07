@@ -14,6 +14,9 @@ export default defineConfig({
           // No TURN key in tests: calls get STUN only.
           TURN_KEY_ID: '',
           TURN_KEY_API_TOKEN: '',
+          // Test-only keys for the operator's doors.
+          STATS_KEY: 'test-stats-key-0123456789abcdefghijklmnop',
+          ADMIN_KEY: 'test-admin-key-0123456789abcdefghijklmnop',
         },
       },
     }),

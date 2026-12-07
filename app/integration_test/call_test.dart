@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -23,12 +24,15 @@ import 'package:zelamar/src/rust/frb_generated.dart';
 ///     flutter test integration_test/call_test.dart -d windows \
 ///       --dart-define=ZELAMAR_SERVICE=http://127.0.0.1:8787
 ///
-/// Skipped when no service is given.
+/// Skipped when no service is given. With the service's stats key
+/// (`--dart-define=ZELAMAR_STATS_KEY=...`), it also checks what the
+/// totals counted (ADR-0023).
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(RustLib.init);
 
   const service = String.fromEnvironment('ZELAMAR_SERVICE');
+  const statsKey = String.fromEnvironment('ZELAMAR_STATS_KEY');
   final run = Random().nextInt(1 << 30).toRadixString(36);
 
   /// How often each person's connection to the service dropped once made.
@@ -83,12 +87,32 @@ void main() {
     }
   }
 
+  /// Today's totals on the service, or `null` without its key.
+  Future<Map<String, Object?>?> today() async {
+    if (statsKey.isEmpty) {
+      return null;
+    }
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(Uri.parse('$service/v0/stats'));
+      request.headers.set('authorization', 'Bearer $statsKey');
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      expect(response.statusCode, 200, reason: body);
+      final days = (jsonDecode(body) as Map<String, Object?>)['days']! as List;
+      return days.last as Map<String, Object?>;
+    } finally {
+      client.close();
+    }
+  }
+
   Future<CallView?> lastCall(LiveMessenger messenger, String chat) async =>
       (await messenger.messages(chat, limit: 1)).firstOrNull?.call;
 
   test(
     'two people call each other: it rings, they talk, one hangs up',
     () async {
+      final before = await today();
       final alice = await person('alice');
       // Bob's Zelamar is out of sight: the platform rings for him.
       final bobsPhone = _BackgroundNotifier();
@@ -206,6 +230,27 @@ void main() {
       // The service answered every ping by itself: no connection dropped.
       expect(drops[alice] ?? 0, 0, reason: 'Alice stayed connected');
       expect(drops[bob] ?? 0, 0, reason: 'Bob stayed connected');
+
+      // The totals counted two people, each once, and three calls; never who.
+      final after = await today();
+      if (before != null && after != null) {
+        int more(String key, [String? within]) {
+          int of(Map<String, Object?> day) {
+            final value = within == null
+                ? day[key]
+                : (day[within]! as Map<String, Object?>)[key];
+            return (value as num?)?.toInt() ?? 0;
+          }
+
+          return of(after) - of(before);
+        }
+
+        expect(more('active'), 2, reason: 'Alice on screen, Bob writing');
+        expect(more(Platform.operatingSystem, 'platforms'), 2);
+        expect(more('calls'), 3, reason: 'a call, a video call, one declined');
+        expect(more('sends'), greaterThan(2));
+        expect(more('signups'), 2);
+      }
     },
     skip: service.isEmpty ? 'needs a service' : null,
     timeout: const Timeout(Duration(minutes: 3)),

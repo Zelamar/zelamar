@@ -27,5 +27,6 @@ decision gets a new ADR that supersedes the old one.
 | [0019](0019-calls.md) | Calls: WebRTC between two devices, set up inside the encrypted chat | Accepted |
 | [0020](0020-drift-local-network.md) | Drift D1: messages over the local network when the internet is gone | Accepted |
 | [0022](0022-open-sign-up.md) | Open sign-up | Accepted |
+| [0023](0023-counting-without-watching.md) | Count without watching: totals by day, week and month, never who | Accepted |
 
 New ADRs copy [`template.md`](template.md) and take the next number.

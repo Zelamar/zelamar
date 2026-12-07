@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -625496880;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -399081868;
 
 // Section: executor
 
@@ -3732,6 +3732,110 @@ fn wire__crate__api__session__Session_safety_code_impl(
         },
     )
 }
+fn wire__crate__api__session__Session_seen_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Session_seen",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Session>,
+            >>::sse_decode(&mut deserializer);
+            let api_status = <u16>::sse_decode(&mut deserializer);
+            let api_body = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::session::SessionError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::session::Session::seen(&*api_that_guard, api_status, api_body)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__session__Session_seen_call_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Session_seen_call",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Session>,
+            >>::sse_decode(&mut deserializer);
+            let api_platform = <String>::sse_decode(&mut deserializer);
+            let api_version = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::session::SessionError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::session::Session::seen_call(
+                        &*api_that_guard,
+                        api_platform,
+                        api_version,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__session__Session_send_file_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5850,16 +5954,17 @@ fn pde_ffi_dispatcher_primary_impl(
         73 => {
             wire__crate__api__session__Session_safety_code_impl(port, ptr, rust_vec_len, data_len)
         }
-        74 => wire__crate__api__session__Session_send_file_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__session__Session_send_text_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__session__Session_sent_impl(port, ptr, rust_vec_len, data_len),
-        77 => {
+        75 => wire__crate__api__session__Session_seen_call_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__session__Session_send_file_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__session__Session_send_text_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__session__Session_sent_impl(port, ptr, rust_vec_len, data_len),
+        79 => {
             wire__crate__api__session__Session_set_own_label_impl(port, ptr, rust_vec_len, data_len)
         }
-        78 => wire__crate__api__session__Session_start_call_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__session__Session_start_chat_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__session__ice_servers_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__lifecycle__init_app_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__session__Session_start_call_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__session__Session_start_chat_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__session__ice_servers_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__lifecycle__init_app_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5895,19 +6000,20 @@ fn pde_ffi_dispatcher_sync_impl(
         48 => wire__crate__api__session__Session_mailbox_impl(ptr, rust_vec_len, data_len),
         61 => wire__crate__api__session__Session_push_call_impl(ptr, rust_vec_len, data_len),
         64 => wire__crate__api__session__Session_recovery_key_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__session__Session_username_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__session__chunk_uploaded_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__diagnostics__core_info_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__session__devices_of_call_impl(ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__diagnostics__greet_impl(ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__session__key_lookup_call_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__session__lookup_call_impl(ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__session__member_device_call_impl(ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__session__new_master_key_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__session__normalize_username_impl(ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__session__push_registered_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__session__remove_store_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__session__session_exists_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__session__Session_seen_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__session__Session_username_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__session__chunk_uploaded_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__diagnostics__core_info_impl(ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__session__devices_of_call_impl(ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__diagnostics__greet_impl(ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__session__key_lookup_call_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__session__lookup_call_impl(ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__session__member_device_call_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__session__new_master_key_impl(ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__session__normalize_username_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__session__push_registered_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__session__remove_store_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__session__session_exists_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

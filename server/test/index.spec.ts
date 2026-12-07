@@ -1,3 +1,4 @@
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
@@ -8,10 +9,13 @@ const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 
 describe('GET /health', () => {
   it('reports the service as healthy (unit)', async () => {
+    const ctx = createExecutionContext();
     const response = await worker.fetch(
       new IncomingRequest('https://api.zelamar.test/health'),
       env,
+      ctx,
     );
+    await waitOnExecutionContext(ctx);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({

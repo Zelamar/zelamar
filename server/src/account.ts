@@ -14,6 +14,7 @@ import {
   type SignedBy,
   type SignedRequest,
 } from './signed';
+import { addUp, dayOf, monthOf, parseSeen, type Seen, type Tally, weekOf } from './stats';
 
 /** Most devices one account may register. */
 export const MAX_DEVICES = 5;
@@ -39,20 +40,77 @@ export class Account extends DurableObject<Env> {
     return sameBytes(current, new Uint8Array(key)) ? 'same' : 'taken';
   }
 
-  /** Claims the name for `key`. */
-  claim(username: string, key: ArrayBuffer): ClaimOutcome {
+  /** Claims the name for `key`; a new account is counted as a sign-up (ADR-0023). */
+  async claim(username: string, key: ArrayBuffer): Promise<ClaimOutcome> {
     const state = this.state(key);
     if (state !== 'free') {
       return state;
     }
     this.createSchema();
+    const now = Date.now();
     this.ctx.storage.sql.exec(
       'INSERT INTO account (id, username, key, created) VALUES (1, ?, ?, ?)',
       username,
       key,
-      Date.now(),
+      now,
     );
+    await addUp(this.env, [{ period: `d:${dayOf(now)}`, key: 'signups', by: 1 }]);
     return 'created';
+  }
+
+  /**
+   * Notes that a device's app is open today and adds what that changes to
+   * the totals (ADR-0023). The account remembers only the last day it was
+   * seen, and each device the last day it was.
+   */
+  async seen(device: string, request: SignedRequest): Promise<Reply> {
+    const auth = await this.authenticate(device, request);
+    if ('status' in auth) {
+      return auth;
+    }
+    const seen = parseSeen(parseObject(new Uint8Array(request.body)));
+    if (seen === null) {
+      return failure(400, 'malformed');
+    }
+    const tallies = this.sighting(auth.device, seen, Date.now());
+    if (tallies === null) {
+      return failure(404, 'unknown_device');
+    }
+    await addUp(this.env, tallies);
+    return { status: 200, body: {} };
+  }
+
+  /** For the operator: the name, when it was claimed and its devices' mailboxes. */
+  info(): AccountInfo | null {
+    const holder = this.holder();
+    if (holder === null) {
+      return null;
+    }
+    const created = this.ctx.storage.sql
+      .exec<{ created: number }>('SELECT created FROM account WHERE id = 1')
+      .one().created;
+    return { username: holder.username, created, mailboxes: this.mailboxes() };
+  }
+
+  /**
+   * Erases the account and everything kept with it, freeing the name.
+   * Returns its devices' mailboxes, for the caller to erase.
+   */
+  async forget(): Promise<string[]> {
+    if (this.holder() === null) {
+      return [];
+    }
+    const mailboxes = this.mailboxes();
+    await this.ctx.storage.deleteAll();
+    return mailboxes;
+  }
+
+  /** The devices' mailboxes, base64url, as `Mailbox` objects are named. */
+  private mailboxes(): string[] {
+    return this.ctx.storage.sql
+      .exec<{ mailbox: ArrayBuffer }>('SELECT mailbox FROM devices ORDER BY registered, device')
+      .toArray()
+      .map((row) => toBase64Url(new Uint8Array(row.mailbox)));
   }
 
   /** Registers (or re-registers) a device with its mailbox and key packages. */
@@ -127,8 +185,10 @@ export class Account extends DurableObject<Env> {
     }
     // No await from here on: the writes below are atomic.
     const sql = this.ctx.storage.sql;
+    this.createSchema();
     sql.exec('DELETE FROM key_packages WHERE device = ?', buffer(id));
     sql.exec('DELETE FROM devices WHERE device = ?', buffer(id));
+    sql.exec('DELETE FROM device_seen WHERE device = ?', buffer(id));
     const left = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM devices').one().n;
     return { status: 200, body: { devices: left } };
   }
@@ -298,6 +358,57 @@ export class Account extends DurableObject<Env> {
     };
   }
 
+  /**
+   * What a device being seen at `now` adds to the totals; `null` for a
+   * device that is not registered. Synchronous, so it is atomic.
+   */
+  private sighting(device: Uint8Array, seen: Seen, now: number): Tally[] | null {
+    this.createSchema();
+    const sql = this.ctx.storage.sql;
+    if (sql.exec('SELECT 1 FROM devices WHERE device = ?', buffer(device)).toArray().length === 0) {
+      return null;
+    }
+    const day = dayOf(now);
+    const tallies: Tally[] = [];
+    const last = sql.exec<{ day: string }>('SELECT day FROM seen WHERE id = 1').toArray()[0]?.day;
+    if (last !== day) {
+      tallies.push({ period: `d:${day}`, key: 'active', by: 1 });
+      const week = weekOf(now);
+      if (last === undefined || weekOf(Date.parse(last)) !== week) {
+        const created = sql
+          .exec<{ created: number }>('SELECT created FROM account WHERE id = 1')
+          .one().created;
+        tallies.push(
+          { period: `w:${week}`, key: 'active', by: 1 },
+          { period: `w:${week}`, key: `cohort:${weekOf(created)}`, by: 1 },
+        );
+      }
+      if (last?.slice(0, 7) !== monthOf(now)) {
+        tallies.push({ period: `m:${monthOf(now)}`, key: 'active', by: 1 });
+      }
+      sql.exec(
+        'INSERT INTO seen (id, day) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET day = excluded.day',
+        day,
+      );
+    }
+    const deviceDay = sql
+      .exec<{ day: string }>('SELECT day FROM device_seen WHERE device = ?', buffer(device))
+      .toArray()[0]?.day;
+    if (deviceDay !== day) {
+      tallies.push(
+        { period: `d:${day}`, key: `platform:${seen.platform}`, by: 1 },
+        { period: `d:${day}`, key: `version:${seen.version}`, by: 1 },
+      );
+      sql.exec(
+        `INSERT INTO device_seen (device, day) VALUES (?, ?)
+         ON CONFLICT (device) DO UPDATE SET day = excluded.day`,
+        buffer(device),
+        day,
+      );
+    }
+    return tallies;
+  }
+
   /** Checks a signed device request against this account's key. */
   private async authenticate(device: string, request: SignedRequest): Promise<SignedBy | Reply> {
     const key = this.accountKey();
@@ -386,8 +497,26 @@ export class Account extends DurableObject<Env> {
         kit BLOB NOT NULL,
         updated INTEGER NOT NULL
       );
+      -- Only the last day the account, and each device, was seen (ADR-0023).
+      CREATE TABLE IF NOT EXISTS seen (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        day TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS device_seen (
+        device BLOB PRIMARY KEY,
+        day TEXT NOT NULL
+      );
     `);
   }
+}
+
+/** What the operator sees of one account. */
+export interface AccountInfo {
+  username: string;
+  /** When the name was claimed, UTC ms. */
+  created: number;
+  /** Its devices' mailboxes, one per device. */
+  mailboxes: string[];
 }
 
 interface DeviceRow extends Record<string, SqlStorageValue> {
