@@ -262,8 +262,12 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await _tap(tester, find.byKey(const Key('welcome.join')));
-      await _capture(tester, '03-link-this-device');
-      await _tap(tester, find.byKey(const Key('join.recover')));
+      await _capture(tester, '03-welcome-back');
+      await _tap(tester, find.byKey(const Key('returning.device')));
+      await _capture(tester, '03a-link-this-device');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(const Key('returning.recover')));
       await _capture(tester, '04-recover');
     });
 

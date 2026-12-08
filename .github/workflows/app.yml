@@ -68,6 +68,19 @@ jobs:
       - name: Unit and widget tests
         run: flutter test
 
+      # Every screen as a picture, to look at before UI ships (the design
+      # rules: render the tour first).
+      - name: The tour
+        env:
+          ZELAMAR_TOUR: ${{ runner.temp }}/tour
+        run: flutter test test/tour_test.dart
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tour
+          path: ${{ runner.temp }}/tour
+          retention-days: 7
+
   windows:
     name: Windows · integration test · release build
     needs: analyze-test
