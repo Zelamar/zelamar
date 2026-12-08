@@ -73,6 +73,8 @@ void main() {
       final messenger = await pumpApp(tester);
       await tester.tap(find.byKey(const Key('welcome.join')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('returning.device')));
+      await tester.pumpAndSettle();
       expect(find.text('Add this device'), findsOneWidget);
 
       final next = find.byKey(const Key('join.continue'));
@@ -102,6 +104,8 @@ void main() {
       final messenger = await pumpApp(tester);
       await tester.tap(find.byKey(const Key('welcome.join')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('returning.device')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('join.code')),
         'abcdefghijklmnopqrst',
@@ -124,13 +128,30 @@ void main() {
       expect(find.byKey(const Key('join.error')), findsNothing);
     });
 
+    testWidgets('a newcomer who tapped "I already use Zelamar" finds the way', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('welcome.join')));
+      await tester.pumpAndSettle();
+      // Two ways back, each saying what it needs; no code field yet.
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.byKey(const Key('join.code')), findsNothing);
+      expect(find.byKey(const Key('returning.device')), findsOneWidget);
+      expect(find.byKey(const Key('returning.recover')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('returning.create')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('account.username')), findsOneWidget);
+    });
+
     testWidgets('a lost account comes back with its name and recovery key', (
       tester,
     ) async {
       final messenger = await pumpApp(tester);
       await tester.tap(find.byKey(const Key('welcome.join')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('join.recover')));
+      await tester.tap(find.byKey(const Key('returning.recover')));
       await tester.pumpAndSettle();
       expect(find.text('Recover your account'), findsOneWidget);
 

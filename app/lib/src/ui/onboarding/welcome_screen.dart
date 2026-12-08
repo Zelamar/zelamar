@@ -4,7 +4,7 @@ import 'package:zelamar/src/design/theme.dart';
 import 'package:zelamar/src/design/tokens.dart';
 import 'package:zelamar/src/messenger/messenger.dart';
 import 'package:zelamar/src/ui/onboarding/account_screen.dart';
-import 'package:zelamar/src/ui/onboarding/join_screen.dart';
+import 'package:zelamar/src/ui/onboarding/returning_screen.dart';
 
 /// The first thing anyone sees: the emblem, the name, one promise, and one
 /// way forward.
@@ -59,7 +59,7 @@ class WelcomeScreen extends StatelessWidget {
                       key: const Key('welcome.join'),
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => JoinScreen(messenger: messenger),
+                          builder: (_) => ReturningScreen(messenger: messenger),
                         ),
                       ),
                       child: const Text('I already use Zelamar'),

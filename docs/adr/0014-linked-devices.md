@@ -22,7 +22,7 @@ code.**
 - On the existing device: *You → Link a device* shows a code like invites:
   `xxxxx-xxxxx-xxxxx-xxxxx`. It is 100 random bits, used once, valid for 10
   minutes.
-- On the new device: *I already use Zelamar* → type the code.
+- On the new device: *I already use Zelamar → From my other device* → type the code.
 - Both derive a rendezvous slot and a key from the code with HKDF-SHA256.
   The server sees only the slot, never the code or the key.
 - Both messages go through a short-lived slot on the server and are sealed

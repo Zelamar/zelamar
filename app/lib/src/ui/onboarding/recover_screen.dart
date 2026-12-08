@@ -128,7 +128,7 @@ class _RecoverScreenState extends State<RecoverScreen> {
                       ),
                     ],
                     decoration: const InputDecoration(
-                      hintText: 'xxxxx-xxxxx-xxxxx-xxxxx-xxxxx',
+                      hintText: 'Your recovery key',
                       counterText: '',
                     ),
                     style: zelamarMono(size: 16)
