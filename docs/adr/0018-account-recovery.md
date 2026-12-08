@@ -47,7 +47,7 @@ Constraints:
   whenever its contents change.
 
 **Recovering is a new device that holds the account key.**
-- *I already use Zelamar → Use a recovery key*: the user types their name and
+- *I already use Zelamar → With my recovery key*: the user types their name and
   the key.
 - The new device fetches and opens the kit, then certifies itself:
   - a new device id, MLS signature key and mailbox;
